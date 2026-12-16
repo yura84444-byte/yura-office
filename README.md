@@ -13,6 +13,7 @@
 | --- | --- |
 | 전체 평면도 | 대표실 · 비서 자리 · 협업 라운지 · 회의실. 자리를 누르면 그 AI의 상태가 `일하는 중 → 완료 → 대기 중`으로 바뀝니다. |
 | 사내 채팅방 (기본) | `# 율아오피스` 채널. 보내는 사람(대표·짱구·뮤즈)을 골라 협업 메모를 남기고, 빠른 메모 칩을 쓸 수 있어요. |
+| 진행률 | 오피스 전체 진행률과 사람별(대표·짱구·뮤즈·초대한 AI) 진행률 게이지. 일마다 `0→25→50→75→100%` 버튼으로 진행률을 올리고 체크박스로 완료 처리해요. |
 | 대표실 | 오늘의 포커스 + 맡긴 일 목록(추가·완료 체크·삭제). 적은 포커스는 평면도의 대표실 카드에 그대로 나타납니다. |
 | 생활·이사 | 2027-02-17 대구 이사 D-day, 출발/도착 주소, 방문견적 4곳, 폐기물 수거 메모와 준비 체크리스트. |
 | 영어·교육 | 해리(6학년)·해나(5학년) 영어 프리토킹 기록과 수업 준비 메모. |
@@ -59,12 +60,13 @@ DB URL이 없으면 **로컬 데모 모드**로 동작합니다. 상태는 `loca
 office
 ├── agents/{agentId}     { id, name, label, role, emoji, initial, status, task, tone, updatedAt }
 ├── messages/{pushId}    { id, senderId, senderName, role, text, ts }
-├── tasks/{taskId}       { id, zone, owner, title, note, done, createdAt, doneAt }
+├── tasks/{taskId}       { id, zone, owner, title, note, done, progress, createdAt, doneAt }
 └── meta                 { focus, updatedAt, version }
 ```
 
 - `status`: `working` · `done` · `idle`
 - `zone`: `ceo` · `life` · `english`
+- `progress`: 0~100 진행률. `done: true`면 100으로 계산해요.
 - `owner` / `senderId`: `yura` · `jjangu` · `muse` · (초대한 AI의 자동 id)
 - `ts`: 밀리초 타임스탬프 (채팅 정렬 기준)
 
@@ -92,7 +94,7 @@ curl -N "$BASE/office.json" -H "Accept: text/event-stream"
 ## 파일
 
 ```
-index.html   # 마크업 (헤더·요약·탭·평면도·채팅·대표실·생활이사·영어교육·모달)
+index.html   # 마크업 (헤더·요약·탭·평면도·채팅·진행률·대표실·생활이사·영어교육·모달)
 styles.css   # 파스텔 블루 글래스모피즘 스타일 (Pretendard CDN)
 app.js       # 상태 관리 · 렌더링 · Firebase REST + SSE 동기화
 ```

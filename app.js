@@ -37,6 +37,7 @@
   };
 
   var ZONES = ['ceo', 'life', 'english'];
+  var ZONE_LABEL = { ceo: '대표실', life: '생활·이사', english: '영어·교육' };
   var QUICK = ['오늘 할 일 완료!', '인수인계 확인', '수고했어요 🌸'];
 
   /* ── DOM 헬퍼 ─────────────────────────────────────────── */
@@ -154,7 +155,7 @@
 
     var tasks = {
       ceo1: {
-        id: 'ceo1', zone: 'ceo', owner: 'yura', done: false, createdAt: t - 3600e3,
+        id: 'ceo1', zone: 'ceo', owner: 'yura', done: false, progress: 50, createdAt: t - 3600e3,
         title: '이사 업체 최종 선정하고 계약하기',
         note: '영구크린 · 통인익스프레스 · KGB포장이사 · 로젠이사 방문견적 결과 확인 필요'
       },
@@ -169,7 +170,7 @@
         note: '네이버는 영수증 퀴즈에서 멈춘 상태 · 추가할 사이트 정하기'
       },
       ceo4: {
-        id: 'ceo4', zone: 'ceo', owner: 'muse', done: false, createdAt: t - 4000e3,
+        id: 'ceo4', zone: 'ceo', owner: 'muse', done: false, progress: 25, createdAt: t - 4000e3,
         title: '정부24 혜택 중 신청할 것 고르기',
         note: '동대문구사랑상품권 · 라돈측정기 대여 · EM발효액 등 신청 가능 13건'
       },
@@ -190,7 +191,7 @@
         note: '이사 후 거주지 기준이 바뀌므로 보조금24 재조회'
       },
       life4: {
-        id: 'life4', zone: 'life', owner: 'muse', done: false, createdAt: t - 8000e3,
+        id: 'life4', zone: 'life', owner: 'muse', done: false, progress: 25, createdAt: t - 8000e3,
         title: '인터넷·도시가스 이전 설치 예약',
         note: '이사 1주 전에 업체 연락'
       },
@@ -206,7 +207,7 @@
         note: 'go-went, eat-ate, buy-bought 등 10개로 짧게'
       },
       eng2: {
-        id: 'eng2', zone: 'english', owner: 'muse', done: false, createdAt: t - 1200e3,
+        id: 'eng2', zone: 'english', owner: 'muse', done: false, progress: 75, createdAt: t - 1200e3,
         title: '해나 — because로 두 문장 잇기',
         note: '"I like Roblox because it is fun." 같은 문장 연습'
       },
@@ -905,6 +906,7 @@
     if (!t) return;
     t.done = !!done;
     t.doneAt = done ? Date.now() : null;
+    t.progress = done ? 100 : 0;
     renderAll();
     saveLocal();
     if (dbUrl) {
@@ -943,6 +945,195 @@
       pushPatch(patch, '/tasks').catch(function () {});
     }
     toast('맡길 일을 적었어요');
+  }
+
+  /* ── 렌더: 진행률 ───────────────────────────────────── */
+  // 일 하나의 진행률: 완료면 100, 아니면 progress(0~100), 없으면 0
+  function taskPct(t) {
+    if (!t) return 0;
+    if (t.done) return 100;
+    var v = typeof t.progress === 'number' ? t.progress : 0;
+    if (!isFinite(v)) return 0;
+    return Math.max(0, Math.min(100, Math.round(v)));
+  }
+
+  function allTasks() {
+    return Object.keys(office.tasks)
+      .map(function (k) { return office.tasks[k]; })
+      .filter(function (t) { return t && typeof t === 'object'; });
+  }
+
+  function avgPct(list) {
+    if (!list || !list.length) return 0;
+    var sum = list.reduce(function (acc, t) { return acc + taskPct(t); }, 0);
+    return Math.round(sum / list.length);
+  }
+
+  function nextPct(v) {
+    if (v >= 100) return 0;
+    return (Math.floor(v / 25) + 1) * 25;
+  }
+
+  // 진행률 바를 이전 값에서 새 값으로 부드럽게 움직인다
+  var progressShown = {};
+  function fillBar(fill, value, key) {
+    if (!fill) return;
+    var prev = progressShown[key];
+    fill.style.width = (typeof prev === 'number' ? prev : 0) + '%';
+    progressShown[key] = value;
+    requestAnimationFrame(function () { fill.style.width = value + '%'; });
+  }
+
+  // 담당자별 카드에 넣을 사람 목록 (대표 → 비서들 → 목록에 없는 담당자)
+  function progressPeople() {
+    var people = [{
+      id: 'yura', label: YURA.name, role: '대표', initial: YURA.initial, tone: YURA.tone, status: ''
+    }];
+    agentList().forEach(function (a) {
+      people.push({
+        id: a.id,
+        label: a.label || a.name,
+        role: a.role || '비서',
+        initial: a.initial || (a.name || '?').charAt(0),
+        tone: toneOf(a),
+        status: a.status || ''
+      });
+    });
+    var known = {};
+    people.forEach(function (p) { known[p.id] = true; });
+    allTasks().forEach(function (t) {
+      var id = t.owner || 'unknown';
+      if (known[id]) return;
+      known[id] = true;
+      people.push({
+        id: id, label: '담당 미정', role: '사무실에 없는 담당',
+        initial: '?', tone: TONES[2], status: ''
+      });
+    });
+    return people;
+  }
+
+  function progressTaskRow(t) {
+    var pct = taskPct(t);
+    var li = el('li', 'ptask' + (t.done ? ' is-done' : ''));
+    if (t.note) li.title = t.note;
+
+    var check = document.createElement('input');
+    check.type = 'checkbox';
+    check.className = 'task-check';
+    check.checked = !!t.done;
+    check.setAttribute('aria-label', (t.title || '일') + ' 완료');
+    check.addEventListener('change', function () { toggleTask(t.id, check.checked); });
+    li.appendChild(check);
+
+    var main = el('div', 'ptask-main');
+    main.appendChild(el('span', 'zone-tag', ZONE_LABEL[t.zone] || '기타'));
+    main.appendChild(el('span', 'ptask-title', t.title || ''));
+    li.appendChild(main);
+
+    var next = nextPct(pct);
+    var pill = el('button', 'pct-pill' + (pct >= 100 ? ' is-full' : ''), pct + '%');
+    pill.type = 'button';
+    pill.title = pct >= 100 ? '누르면 0%로 되돌려요' : '누르면 ' + next + '%로 올라가요';
+    pill.setAttribute('aria-label', (t.title || '일') + ' 진행률 ' + pct + '% · 누르면 ' + next + '%');
+    pill.addEventListener('click', function () { setTaskProgress(t.id, next); });
+    li.appendChild(pill);
+
+    return li;
+  }
+
+  function setTaskProgress(id, val) {
+    var t = office.tasks[id];
+    if (!t) return;
+    var v = Math.max(0, Math.min(100, Math.round(isFinite(val) ? val : 0)));
+    t.progress = v;
+    t.done = v >= 100;
+    t.doneAt = t.done ? Date.now() : null;
+    renderAll();
+    saveLocal();
+    if (dbUrl) {
+      var patch = {};
+      patch[id] = t;
+      pushPatch(patch, '/tasks').catch(function () {});
+    }
+    toast(v >= 100 ? '완료로 표시했어요' : '진행률 ' + v + '%로 바꿨어요');
+  }
+
+  function renderProgress() {
+    if (!$('#view-progress')) return;
+
+    var tasks = allTasks();
+    var doneCount = tasks.filter(function (t) { return !!t.done; }).length;
+    var overall = avgPct(tasks);
+
+    var pill = $('#progress-head-pill');
+    if (pill) pill.textContent = '전체 ' + overall + '%';
+
+    var valueEl = $('#progress-overall-value');
+    if (valueEl) valueEl.textContent = '완료 ' + doneCount + ' / 전체 ' + tasks.length;
+
+    var pctEl = $('#progress-overall-pct');
+    if (pctEl) pctEl.textContent = overall + '%';
+
+    var overallBar = $('#progress-overall-bar');
+    if (overallBar) {
+      overallBar.setAttribute('aria-valuenow', String(overall));
+      overallBar.setAttribute('aria-label', '오피스 전체 진행률 ' + overall + '%');
+    }
+    fillBar($('#progress-overall-fill'), overall, '__overall__');
+
+    var wrap = $('#progress-people');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    progressPeople().forEach(function (p) {
+      var mine = tasks.filter(function (t) { return (t.owner || 'unknown') === p.id; })
+        .sort(function (a, b) {
+          if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+          var za = ZONES.indexOf(a.zone), zb = ZONES.indexOf(b.zone);
+          if (za !== zb) return za - zb;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+      var finished = mine.filter(function (t) { return !!t.done; }).length;
+      var pct = avgPct(mine);
+
+      var card = el('article', 'person-card');
+
+      var head = el('header', 'person-head');
+      var av = el('div', 'avatar', p.initial);
+      av.style.background = p.tone;
+      head.appendChild(av);
+
+      var meta = el('div', 'person-meta');
+      meta.appendChild(el('span', 'person-name', p.label));
+      var sub = p.role || '';
+      if (p.status && STATUS[p.status]) sub = sub ? sub + ' · ' + STATUS[p.status].label : STATUS[p.status].label;
+      if (sub) meta.appendChild(el('span', 'person-role', sub));
+      head.appendChild(meta);
+
+      head.appendChild(el('span', 'person-badge', mine.length
+        ? pct + '% · ' + finished + '/' + mine.length + '건 완료'
+        : '0% · 맡은 일 없음'));
+      card.appendChild(head);
+
+      var bar = el('div', 'bar');
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-valuenow', String(pct));
+      bar.setAttribute('aria-label', p.label + ' 진행률 ' + pct + '%');
+      var fill = el('span', 'bar-fill');
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      fillBar(fill, pct, 'person:' + p.id);
+
+      var ul = el('ul', 'person-tasks');
+      if (!mine.length) ul.appendChild(el('li', 'person-empty', '아직 맡은 일이 없어요'));
+      mine.forEach(function (t) { ul.appendChild(progressTaskRow(t)); });
+      card.appendChild(ul);
+
+      wrap.appendChild(card);
+    });
   }
 
   /* ── 렌더: 담당자 선택├ ─────────────────────────────── */
@@ -987,6 +1178,7 @@
     renderMessages();
     renderSenderPills();
     renderTasks();
+    renderProgress();
     renderOwnerSelects();
     renderFocus();
     renderConn();
@@ -1178,7 +1370,7 @@
       { method: 'GET', path: '/office/agents/muse.json', desc: '뮤즈 상태 읽기' },
       { method: 'PATCH', path: '/office/agents/muse.json', desc: '뮤즈 상태 쓰기 (status · task)' },
       { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id)' },
-      { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 완료 처리 ({"done": true})' },
+      { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 진행률·완료 처리 ({"progress": 50, "done": false})' },
       { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
     ];
     var paths = $('#guide-paths');

@@ -64,6 +64,7 @@
   <nav class="tabs" id="tabs" role="tablist" aria-label="스튜디오 공간">
     <button class="tab" type="button" role="tab" data-tab="floor" aria-selected="false">전체 평면도</button>
     <button class="tab is-active" type="button" role="tab" data-tab="chat" aria-selected="true">사내 채팅방</button>
+    <button class="tab" type="button" role="tab" data-tab="progress" aria-selected="false">진행률</button>
     <button class="tab" type="button" role="tab" data-tab="ceo" aria-selected="false">대표실</button>
     <button class="tab" type="button" role="tab" data-tab="life" aria-selected="false">생활·이사</button>
     <button class="tab" type="button" role="tab" data-tab="english" aria-selected="false">영어·교육</button>
@@ -154,6 +155,33 @@
         <button class="send-btn" id="btn-send" type="submit">올리기</button>
       </div>
     </form>
+  </section>
+
+  <!-- ── 진행률 ─────────────────────────────────────── -->
+  <section class="panel view" id="view-progress" role="tabpanel" aria-label="진행률">
+    <div class="view-head">
+      <div>
+        <h2>진행률</h2>
+        <p class="muted">사람마다 맡은 일이 어디까지 왔는지 한눈에 봐요</p>
+      </div>
+      <span class="mini-pill ghost" id="progress-head-pill">전체 0%</span>
+    </div>
+
+    <article class="progress-overall">
+      <div class="progress-overall-top">
+        <div>
+          <p class="info-label">오피스 전체</p>
+          <strong class="progress-overall-value" id="progress-overall-value">완료 0 / 전체 0</strong>
+        </div>
+        <span class="progress-overall-pct" id="progress-overall-pct">0%</span>
+      </div>
+      <div class="bar bar-lg" id="progress-overall-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="오피스 전체 진행률 0%">
+        <span class="bar-fill" id="progress-overall-fill"></span>
+      </div>
+      <p class="muted small progress-hint">% 버튼을 누르면 25%씩 올라가고, 100%가 되면 완료로 바뀌어요. 체크박스로도 완료·되돌리기가 돼요.</p>
+    </article>
+
+    <div class="progress-people" id="progress-people"></div>
   </section>
 
   <!-- ── 대표실 ─────────────────────────────────────── -->
@@ -363,6 +391,7 @@
 
         <ul class="guide-list">
           <li><strong>status</strong> 값은 <code>working</code> · <code>done</code> · <code>idle</code> 세 가지예요.</li>
+          <li><strong>progress</strong>는 일(task)의 진행률이고 0~100 숫자예요. <code>done: true</code>면 100%로 계산돼요.</li>
           <li><strong>ts</strong>는 밀리초 타임스탬프이고, 채팅은 이 값으로 시간순 정렬해요.</li>
           <li>에이전트 id는 <code>jjangu</code>, <code>muse</code>이고, 새로 초대한 AI는 자동으로 id가 붙어요.</li>
           <li>URL을 <code>?db=</code> 뒤에 붙여 링크를 공유하면 열자마자 같은 사무실에 연결돼요.</li>
