@@ -79,6 +79,14 @@
     return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  // ts는 숫자(ms) 또는 ISO 문자열로 들어올 수 있다 (뮤즈가 REST로 쓸 때)
+  function tsOf(m) {
+    var v = m && m.ts;
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var parsed = Date.parse(v);
+    return isFinite(parsed) ? parsed : 0;
+  }
+
   var toastTimer = null;
   function toast(msg) {
     var t = $('#toast');
@@ -555,7 +563,7 @@
     var memos = 0;
     Object.keys(office.messages).forEach(function (k) {
       var m = office.messages[k];
-      if (m && m.ts && dayKey(new Date(m.ts)) === today) memos += 1;
+      if (m && m.ts && dayKey(new Date(tsOf(m))) === today) memos += 1;
     });
 
     wrap.appendChild(statBox(workingCount() + '/' + list.length, '일하는 중', '일하는 중인 AI 비서 수'));
@@ -708,7 +716,7 @@
     $$('#ceo-dday, #ceo-dday2, #move-dday').forEach(function (n) { n.textContent = dd; });
 
     var today = dayKey();
-    var todayMsgs = messageList().filter(function (m) { return m.ts && dayKey(new Date(m.ts)) === today; });
+    var todayMsgs = messageList().filter(function (m) { return m.ts && dayKey(new Date(tsOf(m))) === today; });
     var lc = $('#lounge-count');
     if (lc) lc.textContent = '오늘 협업 메모 ' + todayMsgs.length + '건';
     var ll = $('#lounge-last');
@@ -731,7 +739,7 @@
       if (byId[id].key.indexOf('local_') === 0 && key.indexOf('local_') !== 0) byId[id] = entry;
     });
     return Object.keys(byId).map(function (id) { return byId[id].m; }).sort(function (a, b) {
-      return (a.ts || 0) - (b.ts || 0);
+      return tsOf(a) - tsOf(b);
     });
   }
 
@@ -761,7 +769,7 @@
       if (m.role) who.appendChild(el('span', 'msg-role', m.role));
       body.appendChild(who);
       body.appendChild(el('div', 'msg-bubble', m.text));
-      body.appendChild(el('span', 'msg-time', fmtTime(m.ts)));
+      body.appendChild(el('span', 'msg-time', fmtTime(tsOf(m))));
       row.appendChild(body);
 
       wrap.appendChild(row);
@@ -1123,7 +1131,7 @@
     }).then(function (data) {
       dbUrl = url;
       try { localStorage.setItem(LS_DB, dbUrl); } catch (e) {}
-      var hasRemote = data && typeof data === 'object' && (Object.keys(data).length > 0);
+      var hasRemote = data && typeof data === 'object' && (data.agents || data.messages || data.tasks);
       if (hasRemote) {
         office = normalize(data);
         saveLocal();
