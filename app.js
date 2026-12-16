@@ -544,11 +544,52 @@
     if (date) date.textContent = todayLabel();
   }
 
-  function statBox(value, label, title) {
-    var box = el('div', 'stat');
+  /* ── 바로가기: 통계 카드를 누르면 탭 전환 + 부드러운 스크롤 ── */
+  function scrollToNode(node) {
+    if (!node) {
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      return;
+    }
+    if (!node.scrollIntoView) return;
+    try { node.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    catch (e) { node.scrollIntoView(); }
+  }
+
+  function flashSection(node) {
+    if (!node) return;
+    node.classList.remove('is-flash');
+    void node.offsetWidth; /* 같은 카드를 다시 눌러도 애니메이션이 처음부터 */
+    node.classList.add('is-flash');
+    window.setTimeout(function () { node.classList.remove('is-flash'); }, 1900);
+  }
+
+  function jumpToSection(tab, anchor, flash) {
+    if (tab) setTab(tab);
+    /* 탭이 막 열린 패널은 레이아웃이 한 프레임 뒤에 잡혀서 두 번 기다려요 */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        scrollToNode(anchor ? $(anchor) : null);
+        if (flash) flashSection($(flash));
+      });
+    });
+  }
+
+  function statBox(value, label, title, jump) {
+    var box = el('button', 'stat');
+    box.type = 'button';
     box.appendChild(el('span', 'stat-value', String(value)));
     box.appendChild(el('span', 'stat-label', label));
-    if (title) box.title = title;
+    if (jump) {
+      box.classList.add('is-jump');
+      box.appendChild(el('span', 'stat-hint', '바로가기 →'));
+      box.title = (title ? title + ' · ' : '') + jump.hint;
+      box.setAttribute('aria-label', label + ' ' + value + ' · ' + jump.hint);
+      box.addEventListener('click', function () {
+        jumpToSection(jump.tab, jump.anchor, jump.flash);
+      });
+    } else if (title) {
+      box.title = title;
+    }
     return box;
   }
 
@@ -568,10 +609,22 @@
       if (m && m.ts && dayKey(new Date(tsOf(m))) === today) memos += 1;
     });
 
-    wrap.appendChild(statBox(workingCount() + '/' + list.length, '일하는 중', '일하는 중인 AI 비서 수'));
-    wrap.appendChild(statBox(open.length, '오늘 맡긴 일', '아직 끝나지 않은 일'));
-    wrap.appendChild(statBox(myTurn, '내 차례', '대표가 처리할 일'));
-    wrap.appendChild(statBox(memos, '협업 메모', '오늘 남긴 협업 메모'));
+    wrap.appendChild(statBox(workingCount() + '/' + list.length, '일하는 중', '일하는 중인 AI 비서 수', {
+      tab: 'floor', anchor: '#view-floor .floor', flash: '#view-floor .room-desks',
+      hint: '전체 평면도로 이동'
+    }));
+    wrap.appendChild(statBox(open.length, '오늘 맡긴 일', '아직 끝나지 않은 일', {
+      tab: 'progress', anchor: '#view-progress .progress-overall', flash: '#view-progress .progress-overall',
+      hint: '진행률로 이동'
+    }));
+    wrap.appendChild(statBox(myTurn, '내 차례', '대표가 처리할 일', {
+      tab: 'progress', anchor: '#progress-yura', flash: '#progress-yura',
+      hint: '대표(나) 할 일로 이동'
+    }));
+    wrap.appendChild(statBox(memos, '협업 메모', '오늘 남긴 협업 메모', {
+      tab: 'chat', anchor: '#view-chat .chat-head', flash: '#messages',
+      hint: '사내 채팅방으로 이동'
+    }));
 
     renderPills();
   }
@@ -1098,6 +1151,8 @@
       var pct = avgPct(mine);
 
       var card = el('article', 'person-card');
+      card.id = 'progress-' + p.id;
+      card.dataset.owner = p.id;
 
       var head = el('header', 'person-head');
       var av = el('div', 'avatar', p.initial);
