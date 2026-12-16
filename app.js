@@ -398,9 +398,10 @@
     });
   }
 
-  function pushPatch(patch) {
+  function pushPatch(patch, subPath) {
     if (!dbUrl) return Promise.resolve(false);
-    return fetchJson(officeUrl(), {
+    var target = subPath ? officeUrl().replace(/\/office\.json$/, '/office' + subPath + '.json') : officeUrl();
+    return fetchJson(target, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch)
@@ -585,9 +586,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { agents: {} };
-      patch.agents[id] = a;
-      pushPatch(patch).catch(function () { /* 로컬에는 이미 반영됨 */ });
+      var patch = {};
+      patch[id] = a;
+      pushPatch(patch, '/agents').catch(function () { /* 로컬에는 이미 반영됨 */ });
     }
     toast(a.name + ' · ' + STATUS[next].label);
   }
@@ -625,9 +626,9 @@
         renderAll();
         saveLocal();
         if (dbUrl) {
-          var patch = { agents: {} };
-          patch.agents[a.id] = agent;
-          pushPatch(patch).catch(function () {});
+          var patch = {};
+          patch[a.id] = agent;
+          pushPatch(patch, '/agents').catch(function () {});
         }
         toast(a.name + ' 업무를 바꿨어요');
       });
@@ -907,9 +908,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { tasks: {} };
-      patch.tasks[id] = t;
-      pushPatch(patch).catch(function () {});
+      var patch = {};
+      patch[id] = t;
+      pushPatch(patch, '/tasks').catch(function () {});
     }
     toast(done ? '완료로 표시했어요' : '다시 할 일로 되돌렸어요');
   }
@@ -921,9 +922,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { tasks: {} };
-      patch.tasks[id] = null;
-      pushPatch(patch).catch(function () {});
+      var patch = {};
+      patch[id] = null;
+      pushPatch(patch, '/tasks').catch(function () {});
     }
     toast('일을 지웠어요');
   }
@@ -937,9 +938,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { tasks: {} };
-      patch.tasks[id] = office.tasks[id];
-      pushPatch(patch).catch(function () {});
+      var patch = {};
+      patch[id] = office.tasks[id];
+      pushPatch(patch, '/tasks').catch(function () {});
     }
     toast('맡길 일을 적었어요');
   }
@@ -1074,9 +1075,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { agents: {} };
-      patch.agents[id] = office.agents[id];
-      pushPatch(patch).catch(function () {});
+      var patch = {};
+      patch[id] = office.agents[id];
+      pushPatch(patch, '/agents').catch(function () {});
     }
     toast(data.name + ' 합류 완료 — 사무실에 들였어요');
   }
@@ -1090,9 +1091,9 @@
     renderAll();
     saveLocal();
     if (dbUrl) {
-      var patch = { agents: {} };
-      patch.agents[id] = null;
-      pushPatch(patch).catch(function () {});
+      var patch = {};
+      patch[id] = null;
+      pushPatch(patch, '/agents').catch(function () {});
     }
     toast('“' + a.name + '” 님을 내보냈어요');
   }
@@ -1287,7 +1288,7 @@
         office.meta.updatedAt = Date.now();
         renderFloor();
         saveLocal();
-        if (dbUrl) pushPatch({ meta: office.meta }).catch(function () {});
+        if (dbUrl) pushPatch(office.meta, '/meta').catch(function () {});
         toast('오늘의 포커스를 저장했어요');
       };
       focusInput.addEventListener('blur', saveFocus);
