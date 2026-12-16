@@ -1076,7 +1076,7 @@
   function removeAgent(id) {
     var a = agentById(id);
     if (!a) return;
-    if (!window.confirm(a.name + '을(를) 사무실에서 내보낼까요?')) return;
+    if (!window.confirm('“' + a.name + '” 님을 사무실에서 내보낼까요?')) return;
     delete office.agents[id];
     if (sender === id) sender = 'yura';
     renderAll();
@@ -1086,7 +1086,7 @@
       patch.agents[id] = null;
       pushPatch(patch).catch(function () {});
     }
-    toast(a.name + '을(를) 내보냈어요');
+    toast('“' + a.name + '” 님을 내보냈어요');
   }
 
   /* ── 연동 테스트 ─────────────────────────────────────── */
