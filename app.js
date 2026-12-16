@@ -521,7 +521,7 @@
     var names = list.map(function (a) { return a.name; }).join('·');
     var head = $('#head-status');
     if (head) {
-      head.textContent = '근무중 ' + (workingCount() + 1) + '명 · 대표 유라' + (names ? ' + 비서 ' + names : '');
+      head.textContent = '근무중 ' + (list.length + 1) + '명 · 대표 유라' + (names ? ' + 비서 ' + names : '');
     }
     var count = $('#agent-count');
     if (count) count.textContent = String(list.length);
@@ -684,6 +684,25 @@
     var myTurn = tasks.filter(function (t) { return !t.done && t.owner === 'yura'; }).length;
     var mt = $('#ceo-myturn');
     if (mt) mt.textContent = '내 차례 ' + myTurn + '건';
+
+    // 대표실 카드 안의 미완료 일 미리보기 (최대 3건)
+    var preview = $('#ceo-tasks');
+    if (preview) {
+      preview.innerHTML = '';
+      var open = tasks.filter(function (t) { return !t.done; })
+        .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })
+        .slice(0, 3);
+      if (!open.length) {
+        preview.appendChild(el('li', 'ceo-task-empty', '지금 맡겨둔 일이 없어요'));
+      }
+      open.forEach(function (t) {
+        var li = el('li', 'ceo-task');
+        li.appendChild(el('span', 'dot'));
+        li.appendChild(el('span', 'ceo-task-title', t.title || ''));
+        li.appendChild(el('span', 'ceo-task-owner', ownerLabel(t.owner)));
+        preview.appendChild(li);
+      });
+    }
 
     var dd = dday();
     $$('#ceo-dday, #ceo-dday2, #move-dday').forEach(function (n) { n.textContent = dd; });
@@ -917,6 +936,32 @@
     toast('맡길 일을 적었어요');
   }
 
+  /* ── 렌더: 담당자 선택├ ─────────────────────────────── */
+  function renderOwnerSelects() {
+    var people = [{ id: 'yura', label: '대표' }].concat(agentList().map(function (a) {
+      return { id: a.id, label: a.name };
+    }));
+
+    $$('.task-add select').forEach(function (sel) {
+      var prev = sel.value;
+      var first = sel.dataset.first || 'yura';
+      var ordered = people.slice().sort(function (a, b) {
+        if (a.id === first) return -1;
+        if (b.id === first) return 1;
+        return 0;
+      });
+      sel.innerHTML = '';
+      ordered.forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.label;
+        sel.appendChild(o);
+      });
+      var keep = ordered.some(function (p) { return p.id === prev; }) ? prev : first;
+      if (ordered.some(function (p) { return p.id === keep; })) sel.value = keep;
+    });
+  }
+
   /* ── 렌더: 대표실 포커스 ─────────────────────────────── */
   function renderFocus() {
     var input = $('#focus-input');
@@ -933,6 +978,7 @@
     renderMessages();
     renderSenderPills();
     renderTasks();
+    renderOwnerSelects();
     renderFocus();
     renderConn();
     renderInvited();
@@ -1024,7 +1070,7 @@
       patch.agents[id] = office.agents[id];
       pushPatch(patch).catch(function () {});
     }
-    toast(data.name + '이(가) 사무실에 합류했어요');
+    toast(data.name + ' 합류 완료 — 사무실에 들였어요');
   }
 
   function removeAgent(id) {
@@ -1114,16 +1160,31 @@
     toast('로컬 데모 모드로 돌아왔어요');
   }
 
+  var guidePathsText = '';
+
   function updateGuide() {
     var base = dbUrl ? baseUrl() : 'https://your-project-default-rtdb.firebaseio.com';
+    var rows = [
+      { method: 'GET', path: '/office.json', desc: '전체 상태 읽기' },
+      { method: 'GET', path: '/office/agents/muse.json', desc: '뮤즈 상태 읽기' },
+      { method: 'PATCH', path: '/office/agents/muse.json', desc: '뮤즈 상태 쓰기 (status · task)' },
+      { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id)' },
+      { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 완료 처리 ({"done": true})' },
+      { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
+    ];
     var paths = $('#guide-paths');
     if (paths) {
-      paths.textContent =
-        'GET   ' + base + '/office.json                      전체 상태 읽기\n' +
-        'GET   ' + base + '/office/agents/muse.json          뮤즈 상태 읽기\n' +
-        'PATCH ' + base + '/office/agents/muse.json          뮤즈 상태 쓰기\n' +
-        'POST  ' + base + '/office/messages.json             채팅 메모 추가\n' +
-        'PATCH ' + base + '/office/tasks/<taskId>.json       일 완료 처리';
+      paths.innerHTML = '';
+      rows.forEach(function (r) {
+        var row = el('div', 'path-row');
+        row.appendChild(el('span', 'method ' + r.method.toLowerCase(), r.method));
+        row.appendChild(el('code', null, base + r.path));
+        row.appendChild(el('span', 'path-desc', r.desc));
+        paths.appendChild(row);
+      });
+      guidePathsText = rows.map(function (r) {
+        return r.method + ' ' + base + r.path + '   — ' + r.desc;
+      }).join('\n');
     }
     var patchEl = $('#guide-patch');
     if (patchEl) {
@@ -1277,6 +1338,10 @@
     // 가이드 복사 버튼
     $$('.copy-btn').forEach(function (b) {
       b.addEventListener('click', function () {
+        if (b.dataset.copy === 'paths') {
+          copyText(guidePathsText, b);
+          return;
+        }
         var id = 'guide-' + b.dataset.copy;
         var pre = document.getElementById(id);
         if (pre) copyText(pre.textContent, b);

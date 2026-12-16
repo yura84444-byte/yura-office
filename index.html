@@ -94,6 +94,7 @@
           </div>
         </div>
         <p class="ceo-focus" id="ceo-focus">이사 업체 최종 선정</p>
+        <ul class="ceo-tasks" id="ceo-tasks"></ul>
         <div class="ceo-foot">
           <span class="mini-pill" id="ceo-myturn">내 차례 0건</span>
           <span class="mini-pill ghost" id="ceo-dday">D-63</span>
@@ -179,7 +180,7 @@
       <ul class="task-list" id="tasks-ceo"></ul>
       <form class="task-add" data-zone="ceo">
         <input type="text" maxlength="90" placeholder="새로 맡길 일을 적어주세요" aria-label="대표실에 새 일 추가" />
-        <select aria-label="담당자">
+        <select aria-label="담당자" data-first="yura">
           <option value="yura">대표</option>
           <option value="jjangu">짱구</option>
           <option value="muse">뮤즈</option>
@@ -229,7 +230,7 @@
       <ul class="task-list" id="tasks-life"></ul>
       <form class="task-add" data-zone="life">
         <input type="text" maxlength="90" placeholder="이사 준비로 챙길 일을 적어주세요" aria-label="생활·이사에 새 일 추가" />
-        <select aria-label="담당자">
+        <select aria-label="담당자" data-first="jjangu">
           <option value="jjangu">짱구</option>
           <option value="muse">뮤즈</option>
           <option value="yura">대표</option>
@@ -277,7 +278,7 @@
       <ul class="task-list" id="tasks-english"></ul>
       <form class="task-add" data-zone="english">
         <input type="text" maxlength="90" placeholder="수업 준비로 챙길 일을 적어주세요" aria-label="영어·교육에 새 일 추가" />
-        <select aria-label="담당자">
+        <select aria-label="담당자" data-first="muse">
           <option value="muse">뮤즈</option>
           <option value="jjangu">짱구</option>
           <option value="yura">대표</option>
@@ -334,11 +335,7 @@
         <p class="guide-sub">1. 데이터 경로</p>
         <div class="code-block">
           <button class="copy-btn" type="button" data-copy="paths">복사</button>
-          <pre id="guide-paths">GET   /office.json                      전체 상태 읽기
-GET   /office/agents/muse.json          뮤즈 상태 읽기
-PATCH /office/agents/muse.json          뮤즈 상태 쓰기
-POST  /office/messages.json             채팅 메모 추가
-PATCH /office/tasks/&lt;taskId&gt;.json       일 완료 처리</pre>
+          <div class="path-list" id="guide-paths"></div>
         </div>
 
         <p class="guide-sub">2. 상태 바꾸기 (PATCH)</p>

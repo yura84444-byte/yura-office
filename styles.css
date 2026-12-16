@@ -437,6 +437,44 @@ p { margin: 0; }
 }
 .ceo-foot { display: flex; gap: 6px; flex-wrap: wrap; }
 
+.ceo-tasks {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ceo-task {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  background: rgba(255, 255, 255, .62);
+  border: 1px solid rgba(255, 255, 255, .9);
+  border-radius: 11px;
+  padding: 6px 9px;
+}
+.ceo-task .dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: #9db2ff;
+  flex: 0 0 5px;
+}
+.ceo-task .ceo-task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #44557a;
+  font-weight: 600;
+}
+.ceo-task .ceo-task-owner { font-size: 10px; color: var(--ink-faint); flex: 0 0 auto; }
+.ceo-task-empty { font-size: 11.5px; color: var(--ink-faint); }
+
 .mini-pill {
   display: inline-flex;
   align-items: center;
@@ -996,6 +1034,47 @@ p { margin: 0; }
   cursor: pointer;
 }
 .copy-btn:hover { background: #fff; color: #3f6fd0; }
+
+.path-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: rgba(56, 78, 122, .05);
+  border: 1px solid rgba(140, 165, 215, .28);
+  border-radius: 14px;
+  padding-right: 58px;
+}
+.path-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.55;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgba(140, 165, 215, .22);
+}
+.path-row:last-child { border-bottom: 0; }
+.path-row .method {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  flex: 0 0 auto;
+  color: #fff;
+}
+.path-row .method.get { background: #7fa8f5; }
+.path-row .method.patch { background: #9db2ff; }
+.path-row .method.post { background: #7cc6f2; }
+.path-row code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: #34425f;
+  word-break: break-all;
+}
+.path-row .path-desc { color: var(--ink-soft); font-size: 10.5px; flex: 1 1 100%; }
 
 .guide-list { margin: 12px 0 0; padding-left: 18px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.75; }
 .guide-list code, .guide-body code, .note-card code {
