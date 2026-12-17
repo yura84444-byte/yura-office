@@ -322,6 +322,7 @@
   var authFirst = false;
   var authReady = null;
   var authReadyResolve = null;
+  var authRenderSig = null;
 
   function authCodeOf(err) {
     return (err && (err.code || err.errorCode)) || '';
@@ -362,6 +363,17 @@
     var actions = $('#auth-actions');
     var errBox = $('#auth-error');
     if (!actions) return;
+
+    /* 실시간 동기화로 화면이 자주 갱신돼도 버튼 DOM은 상태가 바뀔 때만 다시 그린다 */
+    var sig = [
+      authUser ? authUser.uid : '',
+      authBusy ? '1' : '0',
+      authError,
+      authUser ? (authUser.displayName || '') : '',
+      authUser ? (authUser.email || '') : ''
+    ].join('|');
+    if (sig === authRenderSig) return;
+    authRenderSig = sig;
 
     var on = !!authUser;
     if (title) {
