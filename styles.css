@@ -1328,6 +1328,62 @@ p { margin: 0; }
 }
 .person-card.is-flash { background: linear-gradient(160deg, rgba(232, 242, 255, .95), rgba(240, 246, 255, .75)); }
 
+/* ── Google 로그인 바 ─────────────────────────────────── */
+.auth-bar {
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, .82), rgba(232, 242, 255, .62) 60%, rgba(244, 248, 255, .7)),
+    linear-gradient(90deg, rgba(126, 178, 255, .08), rgba(157, 178, 255, .08));
+}
+.auth-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 300px; }
+.auth-icon {
+  width: 40px; height: 40px;
+  flex: 0 0 40px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  background: linear-gradient(150deg, #e4f2ff, #dfe5ff 55%, #e9f6ff);
+  box-shadow: 0 8px 18px -12px rgba(110, 150, 220, .9), inset 0 0 0 1px rgba(255, 255, 255, .85);
+}
+.auth-text { min-width: 0; }
+.auth-text strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.auth-text .muted { margin-top: 3px; }
+.auth-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.auth-btn { padding: 11px 18px; font-size: 13px; }
+.auth-btn[disabled] { opacity: .65; cursor: wait; transform: none; }
+.auth-mail { max-width: 100%; overflow-wrap: anywhere; }
+.auth-error {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 13px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #7a4a63;
+  background: rgba(255, 236, 245, .88);
+  border: 1px solid rgba(240, 190, 214, .8);
+  overflow-wrap: anywhere;
+}
+.auth-error[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .auth-bar { padding: 15px 17px; }
+  .auth-actions { width: 100%; }
+  .auth-actions .auth-btn { flex: 1 1 auto; text-align: center; justify-content: center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }

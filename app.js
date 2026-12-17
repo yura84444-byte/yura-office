@@ -9,7 +9,21 @@
   /* ── 상수 ─────────────────────────────────────────────── */
   var LS_STATE = 'yura-office:state:v1';
   var LS_DB = 'yura-office:db-url';
+  var LS_DB_OFF = 'yura-office:db-off';
   var LS_SENDER = 'yura-office:sender';
+
+  /* ── Firebase 프로젝트 설정 (사용자 제공 값 그대로) ─────── */
+  var firebaseConfig = {
+    apiKey: "AIzaSyA01yS1QOoR8ROHUC3fTzrwdqxPN9vY5fI",
+    authDomain: "yula-82009.firebaseapp.com",
+    databaseURL: "https://yula-82009-default-rtdb.firebaseio.com",
+    projectId: "yula-82009",
+    storageBucket: "yula-82009.firebasestorage.app",
+    messagingSenderId: "920353183347",
+    appId: "1:920353183347:web:93a3deb7393c6fc45fbc06",
+    measurementId: "G-CCT69FVXPC"
+  };
+  var DEFAULT_DB_URL = firebaseConfig.databaseURL;
 
   var MOVE_DATE = '2027-02-17';
 
@@ -301,6 +315,219 @@
   }
 
   /* ── Firebase 연결 ────────────────────────────────────── */
+  var fbAuth = null;
+  var authUser = null;
+  var authBusy = false;
+  var authError = '';
+  var authFirst = false;
+  var authReady = null;
+  var authReadyResolve = null;
+
+  function authCodeOf(err) {
+    return (err && (err.code || err.errorCode)) || '';
+  }
+
+  function resolveAuthReady() {
+    if (authReadyResolve) {
+      var r = authReadyResolve;
+      authReadyResolve = null;
+      r();
+    }
+  }
+
+  function handleAuthError(err) {
+    var code = authCodeOf(err);
+    var host = window.location.hostname || 'yura84444-byte.github.io';
+    if (code === 'auth/unauthorized-domain') {
+      authError = 'auth/unauthorized-domain · 이 도메인(' + host + ')은 아직 승인되지 않았어요. Firebase Console → Authentication → Settings → 승인된 도메인(Authorized domains)에 yura84444-byte.github.io 를 추가해 주세요.';
+    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      authError = '로그인 창이 닫혔어요. 다시 눌러서 로그인해 주세요.';
+    } else if (code === 'auth/operation-not-allowed') {
+      authError = 'Google 로그인이 아직 꺼져 있어요. Firebase Console → Authentication → Sign-in method에서 Google을 사용 설정해 주세요.';
+    } else if (code === 'auth/network-request-failed') {
+      authError = '네트워크 때문에 로그인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+    } else if (code === 'auth/account-exists-with-different-credential') {
+      authError = '이 이메일은 다른 로그인 방식으로 가입돼 있어요. Google 계정을 다시 확인해 주세요.';
+    } else if (code === 'auth/web-storage-unsupported' || code === 'auth/operation-not-supported-in-this-environment') {
+      authError = '이 브라우저에서는 로그인 창을 쓸 수 없어요. Chrome·Safari 최신 버전에서 다시 시도해 주세요.';
+    } else {
+      authError = 'Google 로그인에 실패했어요' + (code ? ' (' + code + ')' : '') + '. 다시 시도해 주세요.';
+    }
+    renderAuth();
+  }
+
+  function renderAuth() {
+    var title = $('#auth-title');
+    var sub = $('#auth-sub');
+    var actions = $('#auth-actions');
+    var errBox = $('#auth-error');
+    if (!actions) return;
+
+    var on = !!authUser;
+    if (title) {
+      title.textContent = on
+        ? ((authUser.displayName || authUser.email || 'Google 계정') + ' 님, 로그인됐어요')
+        : 'Google로 로그인해 주세요';
+    }
+    if (sub) {
+      sub.textContent = on
+        ? ((authUser.email || '') + (authUser.email ? ' · ' : '') + '인증 토큰으로 사무실 데이터를 동기화하고 있어요.')
+        : '로그인하면 Firebase 인증 토큰으로 사무실을 안전하게 동기화해요. 로그인 전에도 화면은 그대로 볼 수 있어요.';
+    }
+
+    actions.innerHTML = '';
+    if (on) {
+      var mail = el('span', 'mini-pill ghost auth-mail', authUser.email || 'Google 계정');
+      actions.appendChild(mail);
+      var out = el('button', 'chip-btn auth-btn', authBusy ? '로그아웃 중…' : '로그아웃');
+      out.id = 'btn-google-logout';
+      out.type = 'button';
+      out.disabled = authBusy;
+      out.addEventListener('click', googleSignOut);
+      actions.appendChild(out);
+    } else {
+      var b = el('button', 'chip-btn accent auth-btn', authBusy ? 'Google 로그인 여는 중…' : '🔐 Google로 로그인');
+      b.id = 'btn-google-login';
+      b.type = 'button';
+      b.disabled = authBusy;
+      b.addEventListener('click', googleSignIn);
+      actions.appendChild(b);
+    }
+
+    if (errBox) {
+      if (authError) { errBox.textContent = authError; errBox.hidden = false; }
+      else { errBox.textContent = ''; errBox.hidden = true; }
+    }
+  }
+
+  function googleSignIn() {
+    if (authBusy) return;
+    if (!fbAuth || typeof firebase === 'undefined') {
+      authError = 'Firebase 로그인을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';
+      renderAuth();
+      return;
+    }
+    authBusy = true;
+    authError = '';
+    renderAuth();
+
+    var provider = new firebase.auth.GoogleAuthProvider();
+    try { provider.setCustomParameters({ prompt: 'select_account' }); } catch (e) {}
+
+    return fbAuth.signInWithPopup(provider).then(function () {
+      authBusy = false;
+      renderAuth();
+    }).catch(function (err) {
+      var code = authCodeOf(err);
+      var fallbackCodes = [
+        'auth/popup-blocked',
+        'auth/popup-blocked-by-browser',
+        'auth/operation-not-supported-in-this-environment',
+        'auth/web-storage-unsupported'
+      ];
+      if (fallbackCodes.indexOf(code) !== -1) {
+        /* 팝업이 막히면 리다이렉트 로그인으로 폴백 */
+        return fbAuth.signInWithRedirect(provider).catch(function (err2) {
+          authBusy = false;
+          handleAuthError(err2 || err);
+        });
+      }
+      authBusy = false;
+      handleAuthError(err);
+    });
+  }
+
+  function googleSignOut() {
+    if (!fbAuth || authBusy) return;
+    authBusy = true;
+    authError = '';
+    renderAuth();
+    fbAuth.signOut().then(function () {
+      authBusy = false;
+      renderAuth();
+      toast('로그아웃했어요');
+    }).catch(function (err) {
+      authBusy = false;
+      handleAuthError(err);
+      toast('로그아웃하지 못했어요');
+    });
+  }
+
+  function initFirebaseAuth() {
+    if (typeof firebase === 'undefined' || !firebase.auth) {
+      authReady = Promise.resolve();
+      renderAuth();
+      return;
+    }
+    authReady = new Promise(function (resolve) { authReadyResolve = resolve; });
+    /* 5초 안에 인증 상태가 안 오면 로그인 없이 그대로 진행 */
+    setTimeout(function () {
+      if (authReadyResolve) { authFirst = true; resolveAuthReady(); }
+    }, 5000);
+
+    try {
+      if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      fbAuth = firebase.auth();
+    } catch (e) {
+      fbAuth = null;
+      authReady = Promise.resolve();
+      renderAuth();
+      return;
+    }
+
+    /* 리다이렉트 로그인 복귀 처리 */
+    fbAuth.getRedirectResult().then(function (result) {
+      if (result && result.user) {
+        authUser = result.user;
+        authError = '';
+        renderAuth();
+      }
+    }).catch(function (err) {
+      authBusy = false;
+      handleAuthError(err);
+    });
+
+    fbAuth.onAuthStateChanged(function (user) {
+      var prev = authUser ? authUser.uid : '';
+      var next = user ? user.uid : '';
+      authUser = user || null;
+      authBusy = false;
+      if (user) authError = '';
+      renderAuth();
+      if (!authFirst) {
+        authFirst = true;
+        resolveAuthReady();
+        return; /* 첫 연결은 boot()에서 이 상태로 시작 */
+      }
+      if (next !== prev) reconnectForAuth();
+    });
+  }
+
+  function reconnectForAuth() {
+    if (!dbUrl) return;
+    if (es) { es.close(); es = null; }
+    setConn('connecting');
+    loadRemote().then(function () {
+      setConn('live');
+      subscribe();
+    }).catch(function (err) {
+      setConn('error', (err && err.message) || '연결하지 못했어요');
+    });
+  }
+
+  function getAuthToken() {
+    var u = authUser || (fbAuth && fbAuth.currentUser) || null;
+    if (u && typeof u.getIdToken === 'function') {
+      return u.getIdToken().then(function (t) { return t || ''; }, function () { return ''; });
+    }
+    return Promise.resolve('');
+  }
+
+  function withAuth(url, token) {
+    if (!token) return url;
+    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'auth=' + encodeURIComponent(token);
+  }
+
   function officeUrl() {
     var base = dbUrl.replace(/\/+$/, '');
     base = base.replace(/\/office\.json$/, '');
@@ -372,7 +599,9 @@
   }
 
   function loadRemote() {
-    return fetchJson(officeUrl(), { cache: 'no-store' }, 8000).then(function (res) {
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(officeUrl(), token), { cache: 'no-store' }, 8000);
+    }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       return res.json();
     }).then(function (data) {
@@ -389,11 +618,13 @@
 
   function pushSnapshot() {
     if (!dbUrl) return Promise.resolve(false);
-    return fetchJson(officeUrl(), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(office)
-    }, 8000).then(function (res) {
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(officeUrl(), token), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(office)
+      }, 8000);
+    }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       return true;
     });
@@ -402,11 +633,13 @@
   function pushPatch(patch, subPath) {
     if (!dbUrl) return Promise.resolve(false);
     var target = subPath ? officeUrl().replace(/\/office\.json$/, '/office' + subPath + '.json') : officeUrl();
-    return fetchJson(target, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch)
-    }, 8000).then(function (res) {
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(target, token), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      }, 8000);
+    }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       if (conn !== 'live') setConn('live');
       return true;
@@ -418,11 +651,14 @@
 
   function postMessage(msg) {
     if (!dbUrl) return Promise.resolve(false);
-    return fetchJson(officeUrl().replace(/\/office\.json$/, '/office/messages.json'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(msg)
-    }, 8000).then(function (res) {
+    var target = officeUrl().replace(/\/office\.json$/, '/office/messages.json');
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(target, token), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(msg)
+      }, 8000);
+    }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       return true;
     }).catch(function (err) {
@@ -473,38 +709,45 @@
     if (typeof EventSource === 'undefined') { setConn('error', '이 브라우저는 실시간 연결을 지원하지 않아요'); return; }
 
     setConn('connecting');
-    try {
-      es = new EventSource(officeUrl());
-    } catch (e) {
-      setConn('error', '실시간 연결을 열 수 없어요');
-      return;
-    }
+    getAuthToken().then(function (token) {
+      if (!dbUrl) return;
+      try {
+        es = new EventSource(withAuth(officeUrl(), token));
+      } catch (e) {
+        setConn('error', '실시간 연결을 열 수 없어요');
+        return;
+      }
 
-    es.addEventListener('open', function () { setConn('live'); });
-    es.addEventListener('keep-alive', function () { if (conn !== 'live') setConn('live'); });
-    es.addEventListener('put', function (e) {
-      var payload = parseEvent(e);
-      if (!payload) return;
-      applyPut(payload.path || '/', payload.data === undefined ? null : payload.data);
-      onRemoteChange();
-      setConn('live');
+      es.addEventListener('open', function () { setConn('live'); });
+      es.addEventListener('keep-alive', function () { if (conn !== 'live') setConn('live'); });
+      es.addEventListener('put', function (e) {
+        var payload = parseEvent(e);
+        if (!payload) return;
+        applyPut(payload.path || '/', payload.data === undefined ? null : payload.data);
+        onRemoteChange();
+        setConn('live');
+      });
+      es.addEventListener('patch', function (e) {
+        var payload = parseEvent(e);
+        if (!payload) return;
+        applyPatch(payload.path || '/', payload.data);
+        onRemoteChange();
+        setConn('live');
+      });
+      es.addEventListener('cancel', function () {
+        setConn('error', '권한이 없어 실시간 연결이 닫혔어요');
+      });
+      es.addEventListener('auth_revoked', function () {
+        setConn('error', '인증이 만료됐어요');
+        var u = authUser || (fbAuth && fbAuth.currentUser);
+        if (u && typeof u.getIdToken === 'function') {
+          u.getIdToken(true).then(function () { subscribe(); }, function () {});
+        }
+      });
+      es.onerror = function () {
+        if (conn === 'live' || conn === 'connecting') setConn('error', '연결이 끊겨 다시 시도하는 중');
+      };
     });
-    es.addEventListener('patch', function (e) {
-      var payload = parseEvent(e);
-      if (!payload) return;
-      applyPatch(payload.path || '/', payload.data);
-      onRemoteChange();
-      setConn('live');
-    });
-    es.addEventListener('cancel', function () {
-      setConn('error', '권한이 없어 실시간 연결이 닫혔어요');
-    });
-    es.addEventListener('auth_revoked', function () {
-      setConn('error', '인증이 만료됐어요');
-    });
-    es.onerror = function () {
-      if (conn === 'live' || conn === 'connecting') setConn('error', '연결이 끊겨 다시 시도하는 중');
-    };
   }
 
   function parseEvent(e) {
@@ -1238,6 +1481,7 @@
     renderFocus();
     renderConn();
     renderInvited();
+    renderAuth();
   }
 
   /* ── 탭 ──────────────────────────────────────────────── */
@@ -1373,12 +1617,14 @@
     if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
 
     var probe = url + '/office.json';
-    fetchJson(probe, { cache: 'no-store' }, 9000).then(function (res) {
+    getAuthToken().then(function (token) {
+      return fetchJson(withAuth(probe, token), { cache: 'no-store' }, 9000);
+    }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       return res.json().catch(function () { return null; });
     }).then(function (data) {
       dbUrl = url;
-      try { localStorage.setItem(LS_DB, dbUrl); } catch (e) {}
+      try { localStorage.setItem(LS_DB, dbUrl); localStorage.removeItem(LS_DB_OFF); } catch (e) {}
       var hasRemote = data && typeof data === 'object' && (data.agents || data.messages || data.tasks);
       if (hasRemote) {
         office = normalize(data);
@@ -1409,7 +1655,7 @@
 
   function disconnect() {
     dbUrl = '';
-    try { localStorage.removeItem(LS_DB); } catch (e) {}
+    try { localStorage.removeItem(LS_DB); localStorage.setItem(LS_DB_OFF, '1'); } catch (e) {}
     if (es) { es.close(); es = null; }
     setConn('local');
     updateGuide();
@@ -1655,7 +1901,7 @@
       var p = normalizeDbUrl(paramDb);
       if (p) {
         dbUrl = p;
-        try { localStorage.setItem(LS_DB, dbUrl); } catch (e) {}
+        try { localStorage.setItem(LS_DB, dbUrl); localStorage.removeItem(LS_DB_OFF); } catch (e) {}
         // 주소창에서 db 파라미터를 지워 새로고침 시에도 유지되게 한다
         if (window.history && window.history.replaceState) {
           params.delete('db');
@@ -1663,10 +1909,20 @@
           window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
         }
       }
-    } else if (storedDb) {
-      dbUrl = normalizeDbUrl(storedDb);
+    } else {
+      var dbOff = false;
+      try { dbOff = localStorage.getItem(LS_DB_OFF) === '1'; } catch (e) {}
+      if (dbOff) {
+        dbUrl = '';
+      } else if (storedDb) {
+        dbUrl = normalizeDbUrl(storedDb);
+      } else if (DEFAULT_DB_URL) {
+        /* 기본값: firebaseConfig.databaseURL (?db= 없이도 바로 연결) */
+        dbUrl = normalizeDbUrl(DEFAULT_DB_URL);
+      }
     }
 
+    initFirebaseAuth();
     renderAll();
     renderQuickChips();
     updateGuide();
@@ -1675,7 +1931,9 @@
 
     if (dbUrl) {
       setConn('connecting');
-      loadRemote().then(function () {
+      (authReady || Promise.resolve()).then(function () {
+        return loadRemote();
+      }).then(function () {
         setConn('live');
         subscribe();
       }).catch(function (err) {

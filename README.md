@@ -33,7 +33,17 @@ python3 -m http.server 8000
 
 ## Firebase 실시간 동기화
 
-DB URL이 없으면 **로컬 데모 모드**로 동작합니다. 상태는 `localStorage`에만 저장돼요.
+DB URL을 따로 입력하지 않아도 `firebaseConfig.databaseURL`(`https://yula-82009-default-rtdb.firebaseio.com`)에 바로 연결됩니다. `?db=`로 다른 DB URL을 넘기면 그 주소를 사용하고, `🔗 AI 연동` 모달에서 연결을 해제하면 로컬 데모 모드로 돌아갑니다.
+
+## Google 로그인 (Firebase Authentication)
+
+상단의 로그인 바에서 `🔐 Google로 로그인`을 누르면 Google 계정으로 Firebase Authentication에 로그인합니다.
+
+- `signInWithPopup`을 먼저 쓰고, 팝업이 막히면(`auth/popup-blocked` 등) `signInWithRedirect`로 넘어가며 돌아올 때 `getRedirectResult()`로 결과를 받아요.
+- 로그인하면 기존 REST 호출(`GET` · `PATCH` · `POST` · `PUT`)과 실시간 구독(SSE) URL에 `?auth=<idToken>`이 자동으로 붙어요. 비로그인 상태에서도 임시 규칙 아래에서는 읽기·데모가 그대로 동작해요.
+- `auth/unauthorized-domain`이 나오면 화면에 Firebase Console → Authentication → Settings → 승인된 도메인(Authorized domains)에 `yura84444-byte.github.io`를 추가하라는 안내가 떠요.
+- 로그인 후에는 이메일과 `로그아웃` 버튼이 표시됩니다.
+
 
 1. Firebase 콘솔 → Realtime Database 만들기
 2. 규칙(rules)을 테스트용으로 열기
@@ -94,9 +104,9 @@ curl -N "$BASE/office.json" -H "Accept: text/event-stream"
 ## 파일
 
 ```
-index.html   # 마크업 (헤더·요약·탭·평면도·채팅·진행률·대표실·생활이사·영어교육·모달)
+index.html   # 마크업 (헤더·로그인 바·요약·탭·평면도·채팅·진행률·대표실·생활이사·영어교육·모달)
 styles.css   # 파스텔 블루 글래스모피즘 스타일 (Pretendard CDN)
-app.js       # 상태 관리 · 렌더링 · Firebase REST + SSE 동기화
+app.js       # 상태 관리 · 렌더링 · Firebase Auth(Google) + REST/SSE 동기화
 ```
 
 ## 참고

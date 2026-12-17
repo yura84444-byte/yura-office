@@ -44,6 +44,21 @@
     </div>
   </header>
 
+  <!-- ── Google 로그인 ──────────────────────────────── -->
+  <section class="panel auth-bar" id="auth-bar" aria-label="Google 로그인">
+    <div class="auth-main">
+      <div class="auth-icon" aria-hidden="true">🔐</div>
+      <div class="auth-text">
+        <strong id="auth-title">Google로 로그인해 주세요</strong>
+        <p class="muted small" id="auth-sub">로그인하면 Firebase 인증 토큰으로 사무실을 안전하게 동기화해요. 로그인 전에도 화면은 그대로 볼 수 있어요.</p>
+      </div>
+    </div>
+    <div class="auth-actions" id="auth-actions">
+      <button class="chip-btn accent auth-btn" id="btn-google-login" type="button">🔐 Google로 로그인</button>
+    </div>
+    <p class="auth-error" id="auth-error" role="alert" hidden></p>
+  </section>
+
   <!-- ── AI 현황 요약 ────────────────────────────────── -->
   <section class="panel summary-card">
     <div class="summary-head">
@@ -395,6 +410,7 @@
           <li><strong>ts</strong>는 밀리초 타임스탬프이고, 채팅은 이 값으로 시간순 정렬해요.</li>
           <li>에이전트 id는 <code>jjangu</code>, <code>muse</code>이고, 새로 초대한 AI는 자동으로 id가 붙어요.</li>
           <li>URL을 <code>?db=</code> 뒤에 붙여 링크를 공유하면 열자마자 같은 사무실에 연결돼요.</li>
+          <li>Google로 로그인하면 모든 REST 요청과 SSE 구독에 <code>?auth=&lt;idToken&gt;</code>이 자동으로 붙어요.</li>
         </ul>
       </div>
     </details>
@@ -448,6 +464,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
