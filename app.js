@@ -423,13 +423,24 @@
     authError = '';
     renderAuth();
 
+    /* 로그인 창을 그냥 닫았을 때 버튼이 계속 잠기지 않도록 안전장치 */
+    var watchdog = setTimeout(function () {
+      if (authBusy) {
+        authBusy = false;
+        authError = '로그인 창이 닫혔거나 응답이 없어요. 다시 시도해 주세요.';
+        renderAuth();
+      }
+    }, 90000);
+
     var provider = new firebase.auth.GoogleAuthProvider();
     try { provider.setCustomParameters({ prompt: 'select_account' }); } catch (e) {}
 
     return fbAuth.signInWithPopup(provider).then(function () {
+      clearTimeout(watchdog);
       authBusy = false;
       renderAuth();
     }).catch(function (err) {
+      clearTimeout(watchdog);
       var code = authCodeOf(err);
       var fallbackCodes = [
         'auth/popup-blocked',
@@ -440,6 +451,7 @@
       if (fallbackCodes.indexOf(code) !== -1) {
         /* 팝업이 막히면 리다이렉트 로그인으로 폴백 */
         return fbAuth.signInWithRedirect(provider).catch(function (err2) {
+          clearTimeout(watchdog);
           authBusy = false;
           handleAuthError(err2 || err);
         });
