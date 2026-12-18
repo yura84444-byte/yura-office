@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>율아오피스 · YUL-A OFFICE</title>
-<meta name="description" content="율아의 1인 AI 오피스 — 대표 유라와 비서 짱구(피클)·뮤즈(Muse)가 함께 일하는 사내 공간. Firebase 실시간 동기화 지원." />
-<meta name="theme-color" content="#eef4ff" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e4f0ff'/%3E%3Ccircle cx='50' cy='36' r='13' fill='%239cc6f8'/%3E%3Ccircle cx='64' cy='50' r='13' fill='%23aab8ff'/%3E%3Ccircle cx='50' cy='64' r='13' fill='%23b9dcff'/%3E%3Ccircle cx='36' cy='50' r='13' fill='%238fb4f2'/%3E%3Ccircle cx='50' cy='50' r='9' fill='%23fff'/%3E%3C/svg%3E" />
+<meta name="description" content="율아의 1인 AI 오피스 — 대표 유라와 비서 짱구(피클)·백호(Muse)가 함께 일하는 3D 미니어처 사내 공간. Firebase 실시간 동기화 지원." />
+<meta name="theme-color" content="#f7f0e4" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='28' fill='%23ffe9cf'/%3E%3Cpath d='M18 50 L50 24 L82 50' fill='none' stroke='%23e8895a' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='28' y='48' width='44' height='30' rx='6' fill='%23fff7ea' stroke='%23e8895a' stroke-width='7'/%3E%3Crect x='43' y='58' width='14' height='20' rx='4' fill='%23a8c8f5'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
 <link rel="stylesheet" href="styles.css" />
@@ -23,23 +23,21 @@
 <main class="shell">
 
   <!-- ── 스튜디오 헤더 ───────────────────────────────── -->
-  <header class="panel studio-head">
+  <header class="studio-head">
     <div class="brand">
-      <div class="brand-badge" aria-hidden="true">
-        <span></span><span></span><span></span><span></span><i></i>
-      </div>
+      <div class="brand-badge" aria-hidden="true">🏡</div>
       <div class="brand-text">
         <p class="eyebrow">YUL-A OFFICE</p>
         <h1>율아오피스</h1>
-        <p class="head-sub">율아의 1인 AI 오피스 · 짱구(피클)·뮤즈(Muse)가 함께 일하고 있어요</p>
+        <p class="head-sub">대표 유라 · 비서 짱구 &amp; 백호 · 6개 부서</p>
       </div>
     </div>
     <div class="head-right">
-      <div class="status-pill" id="head-status-pill">
-        <span class="dot"></span><span id="head-status">근무중 3명 · 대표 유라 + 비서 짱구·뮤즈</span>
-      </div>
-      <button class="conn-chip" id="conn-chip" type="button" title="AI 연동 설정 열기">
-        <span class="conn-dot"></span><span id="conn-chip-text">로컬 데모 모드</span>
+      <button class="head-pill head-auth-pill" id="head-auth-pill" type="button" title="Google 로그인 상태 보기">
+        <span id="head-auth-icon">🔐</span><span id="head-auth-text">로그인</span>
+      </button>
+      <button class="head-pill head-progress-pill" id="head-progress-btn" type="button" title="진행률 보기">
+        📊 진행률 <strong id="head-progress">0%</strong>
       </button>
     </div>
   </header>
@@ -59,7 +57,75 @@
     <p class="auth-error" id="auth-error" role="alert" hidden></p>
   </section>
 
-  <!-- ── AI 현황 요약 ────────────────────────────────── -->
+  <!-- ── 바로가기 4개 ───────────────────────────────── -->
+  <nav class="shortcuts" aria-label="바로가기">
+    <a class="shortcut" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">
+      <i class="shortcut-dot" style="background:#4fb477"></i><span>Gmail</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
+    </a>
+    <a class="shortcut" href="https://github.com/yura84444-byte/yura-office" target="_blank" rel="noopener noreferrer">
+      <i class="shortcut-dot" style="background:#e0626b"></i><span>GitHub</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
+    </a>
+    <button class="shortcut" type="button" data-goto="progress">
+      <i class="shortcut-dot" style="background:#8b7cf6"></i><span>할 일 보드</span>
+    </button>
+    <button class="shortcut is-accent" id="shortcut-request" type="button" data-goto="chat" data-focus="message-input">
+      <i class="shortcut-dot" style="background:#f0b23e"></i><span>비서에게 요청</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
+    </button>
+  </nav>
+
+  <!-- ── 3D 아이소메트릭 오피스 ──────────────────────── -->
+  <section class="panel map-card" aria-label="3D 오피스 지도">
+    <div class="map-head">
+      <div class="map-title">
+        <h2>오피스 한눈에 보기</h2>
+        <p class="muted small">방을 누르면 점선으로 표시되고, 아래 해당 부서 패널로 이동해요</p>
+      </div>
+      <div class="map-quick">
+        <button class="map-chip tab" type="button" data-tab="chat">💬 사내 채팅</button>
+        <button class="map-chip tab" type="button" data-tab="progress">📊 진행률</button>
+      </div>
+    </div>
+
+    <div class="office-map" id="office-map">
+      <picture>
+        <source srcset="assets/office-3d.webp" type="image/webp" />
+        <img class="office-img" src="assets/office-3d.jpg" width="1248" height="832" alt="율아오피스 3D 미니어처 오피스: 대표실, 생활·이사, 주식투자방, 영어·교육, 체험단·부수입, 지원금·재무 방" draggable="false" />
+      </picture>
+
+      <button class="room-zone" type="button" data-room="life" data-tab="life" aria-label="생활·이사 부서 열기">
+        <span class="room-pin"><span class="pin-ico">📦</span><span>생활·이사</span></span>
+      </button>
+      <button class="room-zone" type="button" data-room="ceo" data-tab="ceo" aria-label="대표실 열기">
+        <span class="room-pin"><span class="pin-ico">👑</span><span>대표실</span></span>
+      </button>
+      <button class="room-zone" type="button" data-room="stock" data-tab="stock" aria-label="주식투자방 열기">
+        <span class="room-pin"><span class="pin-ico">📈</span><span>주식투자방</span></span>
+      </button>
+      <button class="room-zone" type="button" data-room="english" data-tab="english" aria-label="영어·교육 부서 열기">
+        <span class="room-pin"><span class="pin-ico">📚</span><span>영어·교육</span></span>
+      </button>
+      <button class="room-zone" type="button" data-room="side" data-tab="side" aria-label="체험단·부수입 부서 열기">
+        <span class="room-pin"><span class="pin-ico">🎁</span><span>체험단·부수입</span></span>
+      </button>
+      <button class="room-zone" type="button" data-room="finance" data-tab="finance" aria-label="지원금·재무 부서 열기">
+        <span class="room-pin"><span class="pin-ico">💰</span><span>지원금·재무</span></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ── 부서 알약 버튼 ─────────────────────────────── -->
+  <nav class="dept-pills" id="dept-pills" aria-label="부서 바로가기">
+    <button class="dept-pill tab" type="button" data-tab="ceo">👑 대표실</button>
+    <button class="dept-pill tab" type="button" data-tab="life">📦 생활·이사</button>
+    <button class="dept-pill tab" type="button" data-tab="stock">📈 주식투자방</button>
+    <button class="dept-pill tab" type="button" data-tab="english">📚 영어·교육</button>
+    <button class="dept-pill tab" type="button" data-tab="side">🎁 체험단·부수입</button>
+    <button class="dept-pill tab" type="button" data-tab="finance">💰 지원금·재무</button>
+    <button class="dept-pill tab is-util" type="button" data-tab="chat">💬 사내 채팅</button>
+    <button class="dept-pill tab is-util" type="button" data-tab="progress">📊 진행률</button>
+  </nav>
+
+  <!-- ── AI 현황 요약 + 비서 상태 ───────────────────── -->
   <section class="panel summary-card">
     <div class="summary-head">
       <div>
@@ -67,83 +133,29 @@
         <p class="muted">상태를 누르면 일하는 중 · 완료 · 대기 중으로 바뀌고 바로 동기화돼요</p>
       </div>
       <div class="head-actions">
+        <button class="conn-chip" id="conn-chip" type="button" title="AI 연동 설정 열기">
+          <span class="conn-dot"></span><span id="conn-chip-text">로컬 데모 모드</span>
+        </button>
         <button class="chip-btn" id="btn-connect" type="button">🔗 AI 연동</button>
         <button class="chip-btn accent" id="btn-invite" type="button">+ 새 AI 초대</button>
       </div>
     </div>
     <div class="stats" id="stats"></div>
-    <div class="agent-pills" id="agent-pills"></div>
-  </section>
 
-  <!-- ── 탭 ─────────────────────────────────────────── -->
-  <nav class="tabs" id="tabs" role="tablist" aria-label="스튜디오 공간">
-    <button class="tab" type="button" role="tab" data-tab="floor" aria-selected="false">전체 평면도</button>
-    <button class="tab is-active" type="button" role="tab" data-tab="chat" aria-selected="true">사내 채팅방</button>
-    <button class="tab" type="button" role="tab" data-tab="progress" aria-selected="false">진행률</button>
-    <button class="tab" type="button" role="tab" data-tab="ceo" aria-selected="false">대표실</button>
-    <button class="tab" type="button" role="tab" data-tab="life" aria-selected="false">생활·이사</button>
-    <button class="tab" type="button" role="tab" data-tab="english" aria-selected="false">영어·교육</button>
-  </nav>
-
-  <!-- ── 전체 평면도 ─────────────────────────────────── -->
-  <section class="panel view" id="view-floor" role="tabpanel" aria-label="전체 평면도">
-    <div class="view-head">
-      <div>
-        <h2>전체 평면도</h2>
-        <p class="muted">자리나 상태를 누르면 그 자리의 AI 상태가 바뀌어요</p>
-      </div>
-      <div class="legend">
-        <span class="legend-item"><i style="background:#45b8b0"></i>일하는 중</span>
-        <span class="legend-item"><i style="background:#6f83f0"></i>완료</span>
-        <span class="legend-item"><i style="background:#b0bdd4"></i>대기 중</span>
-      </div>
+    <div class="summary-subhead">
+      <h3>비서 상태</h3>
+      <span class="mini-pill ghost" id="head-status">근무중 3명 · 대표 유라 + 비서 짱구·백호</span>
     </div>
+    <div class="desks" id="desks"></div>
+    <div class="agent-pills" id="agent-pills"></div>
 
-    <div class="floor">
-      <article class="room room-ceo" id="room-ceo">
-        <p class="room-tag">대표실</p>
-        <div class="ceo-row">
-          <div class="avatar avatar-ceo">유</div>
-          <div class="ceo-meta">
-            <strong>대표 유라</strong>
-            <span class="muted">오늘의 포커스</span>
-          </div>
-        </div>
-        <p class="ceo-focus" id="ceo-focus">이사 업체 최종 선정</p>
-        <ul class="ceo-tasks" id="ceo-tasks"></ul>
-        <div class="ceo-foot">
-          <span class="mini-pill" id="ceo-myturn">내 차례 0건</span>
-          <span class="mini-pill ghost" id="ceo-dday">D-63</span>
-        </div>
-      </article>
-
-      <article class="room room-desks">
-        <p class="room-tag">비서 자리</p>
-        <div class="desks" id="desks"></div>
-      </article>
-
-      <article class="room room-lounge" id="room-lounge">
-        <p class="room-tag">협업 라운지</p>
-        <div class="lounge-body">
-          <div class="lounge-icon" aria-hidden="true">🗂️</div>
-          <div>
-            <strong id="lounge-count">오늘 협업 메모 0건</strong>
-            <p class="lounge-last" id="lounge-last">아직 메모가 없어요</p>
-            <button class="link-btn" type="button" data-goto="chat">채팅방 열기 →</button>
-          </div>
-        </div>
-      </article>
-
-      <article class="room room-meeting">
-        <p class="room-tag">회의실</p>
-        <strong class="meeting-title" id="meeting-title">오늘 밤 10시 · 영어 프리토킹</strong>
-        <p class="muted small" id="meeting-sub">해리(6학년)·해나(5학년) 각자 3분, 주제는 이틀씩 반복</p>
-        <div class="meeting-tags">
-          <span class="mini-pill ghost">해리</span>
-          <span class="mini-pill ghost">해나</span>
-          <span class="mini-pill ghost">3분</span>
-        </div>
-      </article>
+    <div class="lounge-body">
+      <div class="lounge-icon" aria-hidden="true">🗂️</div>
+      <div class="lounge-text">
+        <strong id="lounge-count">오늘 협업 메모 0건</strong>
+        <p class="lounge-last" id="lounge-last">아직 메모가 없어요</p>
+        <button class="link-btn" type="button" data-goto="chat">채팅방 열기 →</button>
+      </div>
     </div>
   </section>
 
@@ -152,13 +164,13 @@
     <div class="chat-head">
       <div class="channel-icon" aria-hidden="true">#</div>
       <div class="chat-title">
-        <h2>율아오피스</h2>
-        <p class="muted" id="chat-sub">부서원 3명 · 대표 유라 · 비서 짱구·뮤즈</p>
+        <h2>사내 채팅방 · 율아오피스</h2>
+        <p class="muted" id="chat-sub">부서원 3명 · 대표 유라 · 비서 짱구·백호</p>
       </div>
       <button class="ghost-btn" id="btn-clear-chat" type="button" title="채팅 기록 지우기" aria-label="채팅 기록 지우기">🧹</button>
     </div>
 
-    <div class="date-divider"><span id="chat-date">오늘 · 12월 16일</span></div>
+    <div class="date-divider"><span id="chat-date">오늘 · 12월 18일</span></div>
 
     <div class="messages" id="messages" aria-live="polite"></div>
 
@@ -166,7 +178,7 @@
       <div class="sender-row" id="sender-pills" role="group" aria-label="보내는 사람 선택"></div>
       <div class="quick-row" id="quick-chips" role="group" aria-label="빠른 메모"></div>
       <div class="compose-row">
-        <input id="message-input" type="text" maxlength="400" placeholder="선택한 직원/대표님 이름으로 협업 메모를 남기세요" aria-label="메시지 내용" />
+        <input id="message-input" type="text" maxlength="400" placeholder="대표(나) 이름으로 협업 메모를 남기세요" aria-label="메시지 내용" />
         <button class="send-btn" id="btn-send" type="submit">올리기</button>
       </div>
     </form>
@@ -176,7 +188,7 @@
   <section class="panel view" id="view-progress" role="tabpanel" aria-label="진행률">
     <div class="view-head">
       <div>
-        <h2>진행률</h2>
+        <h2>진행률 · 할 일 보드</h2>
         <p class="muted">사람마다 맡은 일이 어디까지 왔는지 한눈에 봐요</p>
       </div>
       <span class="mini-pill ghost" id="progress-head-pill">전체 0%</span>
@@ -203,16 +215,32 @@
   <section class="panel view" id="view-ceo" role="tabpanel" aria-label="대표실">
     <div class="view-head">
       <div>
-        <h2>대표실</h2>
+        <h2>👑 대표실</h2>
         <p class="muted">오늘의 포커스와 맡긴 일을 여기서 관리해요</p>
       </div>
       <span class="mini-pill ghost" id="ceo-dday2">D-63</span>
     </div>
 
+    <div class="ceo-hero">
+      <div class="ceo-row">
+        <div class="avatar avatar-ceo">유</div>
+        <div class="ceo-meta">
+          <strong>대표 유라</strong>
+          <span class="muted">오늘의 포커스</span>
+        </div>
+      </div>
+      <p class="ceo-focus" id="ceo-focus">이사 업체 최종 선정</p>
+      <ul class="ceo-tasks" id="ceo-tasks"></ul>
+      <div class="ceo-foot">
+        <span class="mini-pill" id="ceo-myturn">내 차례 0건</span>
+        <span class="mini-pill ghost" id="ceo-dday">D-63</span>
+      </div>
+    </div>
+
     <div class="focus-card">
       <p class="focus-label">오늘의 포커스</p>
       <input class="focus-input" id="focus-input" type="text" maxlength="80" placeholder="오늘 집중할 한 가지를 적어두세요" aria-label="오늘의 포커스" />
-      <p class="muted small">여기 적은 문구가 평면도의 대표실 카드에 그대로 보여요.</p>
+      <p class="muted small">여기 적은 문구가 대표실 카드에 바로 보여요.</p>
     </div>
 
     <div class="task-block" data-zone="ceo">
@@ -226,7 +254,7 @@
         <select aria-label="담당자" data-first="yura">
           <option value="yura">대표</option>
           <option value="jjangu">짱구</option>
-          <option value="muse">뮤즈</option>
+          <option value="muse">백호</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
       </form>
@@ -237,9 +265,10 @@
   <section class="panel view" id="view-life" role="tabpanel" aria-label="생활·이사">
     <div class="view-head">
       <div>
-        <h2>생활·이사</h2>
-        <p class="muted">서울 전농동 → 대구 달서구, 2027년 2월 17일 포장이사</p>
+        <h2>📦 생활·이사</h2>
+        <p class="muted">서울 동대문구 전농동 → 대구 달서구, 2027년 2월 17일 포장이사</p>
       </div>
+      <span class="mini-pill ghost">이사 준비 중</span>
     </div>
 
     <div class="info-grid">
@@ -251,12 +280,12 @@
       <article class="info-card">
         <p class="info-label">출발</p>
         <strong class="info-mid">서울 동대문구 전농동</strong>
-        <p class="muted small">서울시립대로12길 6, 3층 · 20평대 초반</p>
+        <p class="muted small">20평대 초반 · 이사 당일 포장 진행</p>
       </article>
       <article class="info-card">
         <p class="info-label">도착</p>
-        <strong class="info-mid">대구 달서구 한실로 135</strong>
-        <p class="muted small">도원동 · 23평</p>
+        <strong class="info-mid">대구 달서구 도원동</strong>
+        <p class="muted small">23평 · 이사 후 거주지 기준으로 혜택 재조회</p>
       </article>
       <article class="info-card">
         <p class="info-label">방문견적</p>
@@ -275,7 +304,7 @@
         <input type="text" maxlength="90" placeholder="이사 준비로 챙길 일을 적어주세요" aria-label="생활·이사에 새 일 추가" />
         <select aria-label="담당자" data-first="jjangu">
           <option value="jjangu">짱구</option>
-          <option value="muse">뮤즈</option>
+          <option value="muse">백호</option>
           <option value="yura">대표</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
@@ -292,8 +321,8 @@
   <section class="panel view" id="view-english" role="tabpanel" aria-label="영어·교육">
     <div class="view-head">
       <div>
-        <h2>영어·교육</h2>
-        <p class="muted">매일 밤 해리·해나 영어 프리토킹 기록</p>
+        <h2>📚 영어·교육</h2>
+        <p class="muted">매일 밤 해리·해나 영어 프리토킹과 겨울방학 예습 기록</p>
       </div>
       <span class="mini-pill">각자 3분</span>
     </div>
@@ -322,7 +351,7 @@
       <form class="task-add" data-zone="english">
         <input type="text" maxlength="90" placeholder="수업 준비로 챙길 일을 적어주세요" aria-label="영어·교육에 새 일 추가" />
         <select aria-label="담당자" data-first="muse">
-          <option value="muse">뮤즈</option>
+          <option value="muse">백호</option>
           <option value="jjangu">짱구</option>
           <option value="yura">대표</option>
         </select>
@@ -333,6 +362,174 @@
     <div class="note-card">
       <p class="note-title">진행 규칙</p>
       <p class="muted small">매일 밤 10시에 6학년용·5학년용 통화 카드를 따로 보내고, 실제 3분(180초)과 질문·대답 12회를 채운 뒤 마무리해요. 주제는 이틀씩 반복하고, 목소리는 항상 밝고 경쾌하게 유지해요.</p>
+    </div>
+  </section>
+
+  <!-- ── 체험단·부수입 ──────────────────────────────── -->
+  <section class="panel view" id="view-side" role="tabpanel" aria-label="체험단·부수입">
+    <div class="view-head">
+      <div>
+        <h2>🎁 체험단·부수입</h2>
+        <p class="muted">체험단 응모·당첨 확인과 쇼핑 후기·포인트 적립을 챙겨요</p>
+      </div>
+      <span class="mini-pill ghost">승인 후 진행</span>
+    </div>
+
+    <div class="info-grid">
+      <article class="info-card">
+        <p class="info-label">체험단 응모</p>
+        <strong class="info-mid">후보 조사 · 승인 후 신청</strong>
+        <p class="muted small">새 체험단·이벤트는 오피스 채팅에서 정리하고, 신청 전 대표님 승인을 받아요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">당첨 확인</p>
+        <strong class="info-mid">발표일 기준 체크</strong>
+        <p class="muted small">발표 예정일이 있는 건은 그날 오후에 결과를 확인해 알려요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">후기·포인트</p>
+        <strong class="info-mid">네이버쇼핑 · 쿠팡</strong>
+        <p class="muted small">미작성 후기와 출석체크처럼 바로 할 수 있는 적립부터 챙겨요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">세일 · 쿠폰</p>
+        <strong class="info-mid">기간 확인 후 공유</strong>
+        <p class="muted small">마감이 있는 쿠폰·세일은 남은 기간을 함께 표시해요.</p>
+      </article>
+    </div>
+
+    <div class="task-block" data-zone="side">
+      <div class="task-block-head">
+        <h3>체험단·부수입 할 일</h3>
+        <span class="task-count" data-count="side">0</span>
+      </div>
+      <ul class="task-list" id="tasks-side"></ul>
+      <form class="task-add" data-zone="side">
+        <input type="text" maxlength="90" placeholder="응모·후기·당첨 확인으로 챙길 일을 적어주세요" aria-label="체험단·부수입에 새 일 추가" />
+        <select aria-label="담당자" data-first="muse">
+          <option value="muse">백호</option>
+          <option value="jjangu">짱구</option>
+          <option value="yura">대표</option>
+        </select>
+        <button type="submit" class="chip-btn accent">+ 추가</button>
+      </form>
+    </div>
+
+    <div class="note-card">
+      <p class="note-title">개인정보 원칙</p>
+      <p class="muted small">이름·전화번호·주소 같은 개인정보가 필요한 응모나 가입은 절대 임의로 진행하지 않아요. 어떤 정보가 어디에 쓰이는지 먼저 보여드리고, 매번 대표님 승인을 받은 뒤에만 진행해요.</p>
+    </div>
+  </section>
+
+  <!-- ── 지원금·재무 ────────────────────────────────── -->
+  <section class="panel view" id="view-finance" role="tabpanel" aria-label="지원금·재무">
+    <div class="view-head">
+      <div>
+        <h2>💰 지원금·재무</h2>
+        <p class="muted">정부24 맞춤 혜택과 생활 고정비·재무 메모를 정리해요</p>
+      </div>
+      <span class="mini-pill ghost">정부24 · 보조금24</span>
+    </div>
+
+    <div class="info-grid">
+      <article class="info-card">
+        <p class="info-label">맞춤 혜택</p>
+        <strong class="info-mid">정부24 보조금24</strong>
+        <p class="muted small">지금 받을 수 있는 지원금·바우처·감면을 확인하고 신청할 것만 골라요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">이사 후 재조회</p>
+        <strong class="info-mid">대구 달서구 기준</strong>
+        <p class="muted small">거주지가 바뀌면 혜택도 달라져서 이사 후에 다시 조회해요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">생활 고정비</p>
+        <strong class="info-mid">이전 설치 · 납부 일정</strong>
+        <p class="muted small">인터넷·도시가스 이전 설치와 정기 납부 일정을 놓치지 않게 챙겨요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">생활 서류</p>
+        <strong class="info-mid">전입신고 · 주소 이전</strong>
+        <p class="muted small">이사 후 14일 안에 전입신고와 주소 이전 서류를 챙겨요.</p>
+      </article>
+    </div>
+
+    <div class="task-block" data-zone="finance">
+      <div class="task-block-head">
+        <h3>지원금·재무 할 일</h3>
+        <span class="task-count" data-count="finance">0</span>
+      </div>
+      <ul class="task-list" id="tasks-finance"></ul>
+      <form class="task-add" data-zone="finance">
+        <input type="text" maxlength="90" placeholder="혜택 신청·고정비로 챙길 일을 적어주세요" aria-label="지원금·재무에 새 일 추가" />
+        <select aria-label="담당자" data-first="jjangu">
+          <option value="jjangu">짱구</option>
+          <option value="muse">백호</option>
+          <option value="yura">대표</option>
+        </select>
+        <button type="submit" class="chip-btn accent">+ 추가</button>
+      </form>
+    </div>
+
+    <div class="note-card">
+      <p class="note-title">안전 원칙</p>
+      <p class="muted small">신청·결제·계좌 정보가 필요한 일은 대표님 승인 후에만 진행하고, 금융정보·계정 정보는 오피스나 DB에 남기지 않아요.</p>
+    </div>
+  </section>
+
+  <!-- ── 주식투자방 ─────────────────────────────────── -->
+  <section class="panel view" id="view-stock" role="tabpanel" aria-label="주식투자방">
+    <div class="view-head">
+      <div>
+        <h2>📈 주식투자방</h2>
+        <p class="muted">주식·투자·경제 브리핑과 관심 종목을 정리하는 방</p>
+      </div>
+      <span class="mini-pill ghost">참고 정보</span>
+    </div>
+
+    <div class="info-grid">
+      <article class="info-card">
+        <p class="info-label">경제 브리핑</p>
+        <strong class="info-mid">세계 · 한국 경제 뉴스</strong>
+        <p class="muted small">매일 아침 브리핑에서 시장에 영향을 주는 경제 뉴스를 2~3건 골라 요약해요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">관심 종목 노트</p>
+        <strong class="info-mid">종목별 메모 정리</strong>
+        <p class="muted small">관심 있는 종목의 공개 정보와 체크할 일을 한곳에 정리해요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">시장 캘린더</p>
+        <strong class="info-mid">실적 발표 · 주요 일정</strong>
+        <p class="muted small">금리·환율·실적 발표처럼 시장이 움직일 수 있는 공개 일정을 챙겨요.</p>
+      </article>
+      <article class="info-card">
+        <p class="info-label">투자 원칙</p>
+        <strong class="info-mid">조사 · 정리까지</strong>
+        <p class="muted small">조사와 정리는 도와드리고, 실제 매수·매도 결정은 대표님이 직접 해요.</p>
+      </article>
+    </div>
+
+    <div class="task-block" data-zone="stock">
+      <div class="task-block-head">
+        <h3>주식투자방 할 일</h3>
+        <span class="task-count" data-count="stock">0</span>
+      </div>
+      <ul class="task-list" id="tasks-stock"></ul>
+      <form class="task-add" data-zone="stock">
+        <input type="text" maxlength="90" placeholder="경제 브리핑·관심 종목으로 챙길 일을 적어주세요" aria-label="주식투자방에 새 일 추가" />
+        <select aria-label="담당자" data-first="jjangu">
+          <option value="jjangu">짱구</option>
+          <option value="muse">백호</option>
+          <option value="yura">대표</option>
+        </select>
+        <button type="submit" class="chip-btn accent">+ 추가</button>
+      </form>
+    </div>
+
+    <div class="note-card">
+      <p class="note-title">안내</p>
+      <p class="muted small">주식·투자 정보는 공개된 자료를 정리한 참고용 내용이에요. 실제 투자 판단과 거래는 대표님이 직접 결정하고, 계좌·금융정보는 오피스나 DB에 남기지 않아요.</p>
     </div>
   </section>
 
@@ -349,7 +546,7 @@
     <div class="modal-head">
       <div>
         <h2 id="connect-title">🔗 AI 연동</h2>
-        <p class="muted small">Firebase Realtime Database를 붙이면 짱구·뮤즈와 실시간으로 같은 사무실을 써요.</p>
+        <p class="muted small">Firebase Realtime Database를 붙이면 짱구·백호와 실시간으로 같은 사무실을 써요.</p>
       </div>
       <button class="ghost-btn" type="button" data-close="modal-connect" aria-label="닫기">✕</button>
     </div>
@@ -370,10 +567,10 @@
     </div>
 
     <details class="guide" id="guide">
-      <summary>뮤즈(Muse) 실시간 연동 가이드</summary>
+      <summary>백호(Muse) 실시간 연동 가이드</summary>
 
       <div class="guide-body">
-        <p class="muted small">아래 세 경로만 읽고 쓰면 뮤즈가 이 사무실에 바로 합류해요. 규칙(rules)은 테스트용으로 <code>.read: true</code>, <code>.write: true</code>가 필요해요.</p>
+        <p class="muted small">아래 세 경로만 읽고 쓰면 백호가 이 사무실에 바로 합류해요. 규칙(rules)은 테스트용으로 <code>.read: true</code>, <code>.write: true</code>가 필요해요.</p>
 
         <p class="guide-sub">1. 데이터 경로</p>
         <div class="code-block">
@@ -394,7 +591,7 @@
           <button class="copy-btn" type="button" data-copy="post">복사</button>
           <pre id="guide-post">curl -X POST "https://your-project-default-rtdb.firebaseio.com/office/messages.json" \
   -H "Content-Type: application/json" \
-  -d '{"senderId":"muse","senderName":"뮤즈 (Muse)","role":"비서 · Muse","text":"주제 2일차 준비 끝났어요!","ts":1765850000000}'</pre>
+  -d '{"senderId":"muse","senderName":"백호 (Muse)","role":"비서 · Muse","text":"주제 2일차 준비 끝났어요!","ts":1765850000000}'</pre>
         </div>
 
         <p class="guide-sub">4. 실시간 구독 (SSE)</p>
@@ -409,6 +606,7 @@
           <li><strong>progress</strong>는 일(task)의 진행률이고 0~100 숫자예요. <code>done: true</code>면 100%로 계산돼요.</li>
           <li><strong>ts</strong>는 밀리초 타임스탬프이고, 채팅은 이 값으로 시간순 정렬해요.</li>
           <li>에이전트 id는 <code>jjangu</code>, <code>muse</code>이고, 새로 초대한 AI는 자동으로 id가 붙어요.</li>
+          <li><strong>zone</strong>은 <code>ceo</code> · <code>life</code> · <code>english</code> · <code>side</code> · <code>finance</code> · <code>stock</code> 중 하나예요.</li>
           <li>URL을 <code>?db=</code> 뒤에 붙여 링크를 공유하면 열자마자 같은 사무실에 연결돼요.</li>
           <li>Google로 로그인하면 모든 REST 요청과 SSE 구독에 <code>?auth=&lt;idToken&gt;</code>이 자동으로 붙어요.</li>
         </ul>

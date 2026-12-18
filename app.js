@@ -50,8 +50,11 @@
     tone: 'linear-gradient(140deg,#8ec8ff,#8f9dff)'
   };
 
-  var ZONES = ['ceo', 'life', 'english'];
-  var ZONE_LABEL = { ceo: '대표실', life: '생활·이사', english: '영어·교육' };
+  var ZONES = ['ceo', 'life', 'english', 'side', 'finance', 'stock'];
+  var ZONE_LABEL = {
+    ceo: '대표실', life: '생활·이사', english: '영어·교육',
+    side: '체험단·부수입', finance: '지원금·재무', stock: '주식투자방'
+  };
   var QUICK = ['오늘 할 일 완료!', '인수인계 확인', '수고했어요 🌸'];
 
   /* ── DOM 헬퍼 ─────────────────────────────────────────── */
@@ -127,8 +130,8 @@
         updatedAt: t
       },
       muse: {
-        id: 'muse', name: '뮤즈', label: '뮤즈 (Muse)', role: '비서 · Muse',
-        emoji: '🎧', initial: 'M', status: 'idle', tone: 1,
+        id: 'muse', name: '백호', label: '백호 (Muse)', role: '비서 · Muse',
+        emoji: '🎧', initial: '백', status: 'idle', tone: 1,
         task: '오늘 밤 해리·해나 영어 주제 2일차 준비 마치고 대기 중',
         updatedAt: t
       }
@@ -308,10 +311,28 @@
     return TONES[idx];
   }
 
+  /* 오피스에서 뮤즈가 '백호'로 이름을 바꿔 화면 표시도 백호로 맞춘다 (DB id는 muse 유지) */
+  function agentDisplayName(a) {
+    if (!a) return '';
+    return a.id === 'muse' ? '백호' : (a.name || '');
+  }
+
+  function agentDisplayLabel(a) {
+    if (!a) return '';
+    if (a.id === 'muse') return '백호 (Muse)';
+    return a.label || a.name || '';
+  }
+
+  function msgSenderName(m) {
+    if (!m) return '';
+    if (m.senderId === 'muse') return '백호 (Muse)';
+    return m.senderName || '';
+  }
+
   function ownerLabel(id) {
     if (id === 'yura') return '대표';
     var a = agentById(id);
-    return a ? a.name : '미정';
+    return a ? agentDisplayName(a) : '미정';
   }
 
   /* ── Firebase 연결 ────────────────────────────────────── */
@@ -410,6 +431,16 @@
       if (authError) { errBox.textContent = authError; errBox.hidden = false; }
       else { errBox.textContent = ''; errBox.hidden = true; }
     }
+
+    var hp = $('#head-auth-pill');
+    if (hp) {
+      hp.classList.toggle('is-on', on);
+      hp.title = on ? ((authUser.email || '') + ' · Google 로그인됨') : 'Google 로그인 상태 보기';
+    }
+    var hi = $('#head-auth-icon');
+    if (hi) hi.textContent = on ? '✅' : '🔐';
+    var ht = $('#head-auth-text');
+    if (ht) ht.textContent = on ? '로그인됨' : '로그인';
   }
 
   function googleSignIn() {
@@ -795,7 +826,7 @@
 
   function renderHeader() {
     var list = agentList();
-    var names = list.map(function (a) { return a.name; }).join('·');
+    var names = list.map(function (a) { return agentDisplayName(a); }).join('·');
     var head = $('#head-status');
     if (head) {
       head.textContent = '근무중 ' + (list.length + 1) + '명 · 대표 유라' + (names ? ' + 비서 ' + names : '');
@@ -877,8 +908,8 @@
     });
 
     wrap.appendChild(statBox(workingCount() + '/' + list.length, '일하는 중', '일하는 중인 AI 비서 수', {
-      tab: 'floor', anchor: '#view-floor .floor', flash: '#view-floor .room-desks',
-      hint: '전체 평면도로 이동'
+      tab: null, anchor: '#desks', flash: '#desks',
+      hint: '비서 상태로 이동'
     }));
     wrap.appendChild(statBox(open.length, '오늘 맡긴 일', '아직 끝나지 않은 일', {
       tab: 'progress', anchor: '#view-progress .progress-overall', flash: '#view-progress .progress-overall',
@@ -911,7 +942,7 @@
       patch[id] = a;
       pushPatch(patch, '/agents').catch(function () { /* 로컬에는 이미 반영됨 */ });
     }
-    toast(a.name + ' · ' + STATUS[next].label);
+    toast(agentDisplayName(a) + ' · ' + STATUS[next].label);
   }
 
   function renderPills() {
@@ -929,16 +960,16 @@
       var dot = el('span', 'dot');
       pill.appendChild(dot);
       if (a.emoji) pill.appendChild(el('span', 'emoji', a.emoji));
-      pill.appendChild(el('span', 'pill-name', a.label || a.name));
+      pill.appendChild(el('span', 'pill-name', agentDisplayLabel(a)));
       pill.appendChild(el('span', 'pill-status', '· ' + (STATUS[a.status] || STATUS.idle).label));
 
       var edit = el('button', 'pill-edit', '✎');
       edit.type = 'button';
       edit.title = '하는 일 수정';
-      edit.setAttribute('aria-label', a.name + ' 하는 일 수정');
+      edit.setAttribute('aria-label', agentDisplayName(a) + ' 하는 일 수정');
       edit.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var next = window.prompt(a.name + '이 지금 하는 일', a.task || '');
+        var next = window.prompt(agentDisplayName(a) + '이 지금 하는 일', a.task || '');
         if (next === null) return;
         var agent = agentById(a.id);
         if (!agent) return;
@@ -951,7 +982,7 @@
           patch[a.id] = agent;
           pushPatch(patch, '/agents').catch(function () {});
         }
-        toast(a.name + ' 업무를 바꿨어요');
+        toast(agentDisplayName(a) + ' 업무를 바꿨어요');
       });
       pill.appendChild(edit);
 
@@ -985,14 +1016,14 @@
         var desk = el('div', 'desk');
         desk.setAttribute('role', 'button');
         desk.setAttribute('tabindex', '0');
-        desk.title = '누르면 ' + a.name + ' 상태가 바뀌어요';
+        desk.title = '누르면 ' + agentDisplayName(a) + ' 상태가 바뀌어요';
 
         var top = el('div', 'desk-top');
-        var av = el('div', 'avatar', a.initial || a.name.charAt(0));
+        var av = el('div', 'avatar', a.id === 'muse' ? '백' : (a.initial || agentDisplayName(a).charAt(0)));
         av.style.background = toneOf(a);
         top.appendChild(av);
         var meta = el('div');
-        meta.appendChild(el('div', 'desk-name', a.label || a.name));
+        meta.appendChild(el('div', 'desk-name', agentDisplayLabel(a)));
         meta.appendChild(el('div', 'desk-role', a.role || '비서'));
         top.appendChild(meta);
         desk.appendChild(top);
@@ -1044,7 +1075,7 @@
     var ll = $('#lounge-last');
     if (ll) {
       var last = todayMsgs[todayMsgs.length - 1];
-      ll.textContent = last ? (last.senderName || '') + ' · ' + last.text : '아직 메모가 없어요. 채팅방에서 첫 메모를 남겨보세요.';
+      ll.textContent = last ? (msgSenderName(last) || '') + ' · ' + last.text : '아직 메모가 없어요. 채팅방에서 첫 메모를 남겨보세요.';
     }
   }
 
@@ -1081,13 +1112,13 @@
       var agent = agentById(m.senderId);
       var row = el('div', 'msg' + (isMe ? ' is-me' : ''));
 
-      var av = el('div', 'msg-avatar', isMe ? '유' : ((agent && agent.initial) || (m.senderName || '?').charAt(0)));
+      var av = el('div', 'msg-avatar', isMe ? '유' : (m.senderId === 'muse' ? '백' : ((agent && agent.initial) || (m.senderName || '?').charAt(0))));
       av.style.background = isMe ? YURA.tone : (agent ? toneOf(agent) : TONES[2]);
       row.appendChild(av);
 
       var body = el('div', 'msg-body');
       var who = el('div', 'msg-who');
-      who.appendChild(el('span', 'msg-name', m.senderName || (isMe ? '대표(나)' : '직원')));
+      who.appendChild(el('span', 'msg-name', msgSenderName(m) || (isMe ? '대표(나)' : '직원')));
       if (m.role) who.appendChild(el('span', 'msg-role', m.role));
       body.appendChild(who);
       body.appendChild(el('div', 'msg-bubble', m.text));
@@ -1109,7 +1140,7 @@
     wrap.innerHTML = '';
 
     var people = [{ id: 'yura', label: '대표(나)' }].concat(agentList().map(function (a) {
-      return { id: a.id, label: a.label || a.name };
+      return { id: a.id, label: agentDisplayLabel(a) };
     }));
 
     people.forEach(function (p) {
@@ -1149,7 +1180,7 @@
     var out = {
       id: uid('m'),
       senderId: sender,
-      senderName: sender === 'yura' ? '대표(나)' : (a ? (a.label || a.name) : '직원'),
+      senderName: sender === 'yura' ? '대표(나)' : (a ? agentDisplayLabel(a) : '직원'),
       role: sender === 'yura' ? '대표' : (a ? (a.role || '비서') : '비서'),
       text: msg,
       ts: now
@@ -1312,9 +1343,9 @@
     agentList().forEach(function (a) {
       people.push({
         id: a.id,
-        label: a.label || a.name,
+        label: agentDisplayLabel(a),
         role: a.role || '비서',
-        initial: a.initial || (a.name || '?').charAt(0),
+        initial: a.id === 'muse' ? '백' : (a.initial || (a.name || '?').charAt(0)),
         tone: toneOf(a),
         status: a.status || ''
       });
@@ -1389,6 +1420,9 @@
     var pill = $('#progress-head-pill');
     if (pill) pill.textContent = '전체 ' + overall + '%';
 
+    var headPct = $('#head-progress');
+    if (headPct) headPct.textContent = overall + '%';
+
     var valueEl = $('#progress-overall-value');
     if (valueEl) valueEl.textContent = '완료 ' + doneCount + ' / 전체 ' + tasks.length;
 
@@ -1461,7 +1495,7 @@
   /* ── 렌더: 담당자 선택├ ─────────────────────────────── */
   function renderOwnerSelects() {
     var people = [{ id: 'yura', label: '대표' }].concat(agentList().map(function (a) {
-      return { id: a.id, label: a.name };
+      return { id: a.id, label: agentDisplayName(a) };
     }));
 
     $$('.task-add select').forEach(function (sel) {
@@ -1509,6 +1543,23 @@
   }
 
   /* ── 탭 ──────────────────────────────────────────────── */
+  function renderMapSelection() {
+    $$('.room-zone').forEach(function (z) {
+      var on = z.dataset.tab === activeTab;
+      z.classList.toggle('is-active', on);
+      z.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function scrollToActiveView() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var v = document.getElementById('view-' + activeTab);
+        if (v) scrollToNode(v);
+      });
+    });
+  }
+
   function setTab(name) {
     activeTab = name;
     $$('.tab').forEach(function (t) {
@@ -1519,6 +1570,7 @@
     $$('.view').forEach(function (v) {
       v.classList.toggle('is-active', v.id === 'view-' + name);
     });
+    renderMapSelection();
     if (name === 'chat') {
       var wrap = $('#messages');
       if (wrap) requestAnimationFrame(function () { wrap.scrollTop = wrap.scrollHeight; });
@@ -1560,7 +1612,7 @@
       av.style.background = toneOf(a);
       row.appendChild(av);
       var g = el('div', 'grow');
-      g.appendChild(el('div', '', a.label || a.name));
+      g.appendChild(el('div', '', agentDisplayLabel(a)));
       g.appendChild(el('div', 'muted', (a.role || '비서') + ' · ' + (STATUS[a.status] || STATUS.idle).label));
       row.appendChild(g);
       var del = el('button', 'task-del', '✕');
@@ -1657,7 +1709,7 @@
         setConn('live');
         subscribe();
         return loadRemote().then(function () {
-          toast('연결됐어요! 뮤즈의 사무실 데이터를 불러왔어요');
+          toast('연결됐어요! 백호의 사무실 데이터를 불러왔어요');
         });
       }
       // 빈 DB → 지금 화면 상태를 올린다
@@ -1692,8 +1744,8 @@
     var base = dbUrl ? baseUrl() : 'https://your-project-default-rtdb.firebaseio.com';
     var rows = [
       { method: 'GET', path: '/office.json', desc: '전체 상태 읽기' },
-      { method: 'GET', path: '/office/agents/muse.json', desc: '뮤즈 상태 읽기' },
-      { method: 'PATCH', path: '/office/agents/muse.json', desc: '뮤즈 상태 쓰기 (status · task)' },
+      { method: 'GET', path: '/office/agents/muse.json', desc: '백호 상태 읽기' },
+      { method: 'PATCH', path: '/office/agents/muse.json', desc: '백호 상태 쓰기 (status · task)' },
       { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id)' },
       { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 진행률·완료 처리 ({"progress": 50, "done": false})' },
       { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
@@ -1724,7 +1776,7 @@
       postEl.textContent =
         'curl -X POST "' + base + '/office/messages.json" \\\n' +
         '  -H "Content-Type: application/json" \\\n' +
-        "  -d '{\"senderId\":\"muse\",\"senderName\":\"뮤즈 (Muse)\",\"role\":\"비서 · Muse\",\"text\":\"주제 2일차 준비 끝났어요!\",\"ts\":" + Date.now() + "}'";
+        "  -d '{\"senderId\":\"muse\",\"senderName\":\"백호 (Muse)\",\"role\":\"비서 · Muse\",\"text\":\"주제 2일차 준비 끝났어요!\",\"ts\":" + Date.now() + "}'";
     }
     var sseEl = $('#guide-sse');
     if (sseEl) {
@@ -1760,13 +1812,52 @@
 
   /* ── 이벤트 연결 ─────────────────────────────────────── */
   function bindEvents() {
-    // 탭
+    // 탭 (부서 알약 · 지도 위 칩)
     $$('.tab').forEach(function (t) {
-      t.addEventListener('click', function () { setTab(t.dataset.tab); });
+      t.addEventListener('click', function () {
+        setTab(t.dataset.tab);
+        scrollToActiveView();
+      });
     });
+
+    // 3D 지도 방 클릭 → 점선 하이라이트 + 해당 부서 패널로 이동
+    $$('.room-zone').forEach(function (z) {
+      z.addEventListener('click', function () {
+        setTab(z.dataset.tab);
+        scrollToActiveView();
+      });
+    });
+
+    // 헤더 우측 상태 버튼
+    var headProgressBtn = $('#head-progress-btn');
+    if (headProgressBtn) {
+      headProgressBtn.addEventListener('click', function () {
+        setTab('progress');
+        scrollToActiveView();
+      });
+    }
+    var headAuthPill = $('#head-auth-pill');
+    if (headAuthPill) {
+      headAuthPill.addEventListener('click', function () {
+        var bar = $('#auth-bar');
+        scrollToNode(bar);
+        flashSection(bar);
+      });
+    }
+
     document.addEventListener('click', function (ev) {
       var goto = ev.target.closest && ev.target.closest('[data-goto]');
-      if (goto) setTab(goto.dataset.goto);
+      if (goto) {
+        setTab(goto.dataset.goto);
+        var focusId = goto.dataset.focus;
+        if (focusId) {
+          scrollToActiveView();
+          var f = document.getElementById(focusId);
+          if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 380);
+        } else {
+          scrollToActiveView();
+        }
+      }
     });
 
     // 채팅 전송
@@ -1908,8 +1999,9 @@
     var paramDb = params.get('db');
     var storedDb = '';
     try { storedDb = localStorage.getItem(LS_DB) || ''; } catch (e) {}
-    var savedSender = '';
-    try { savedSender = localStorage.getItem(LS_SENDER) || ''; } catch (e) {}
+    /* 채팅 기본 발신자는 항상 대표(나) — 로그인 후 글 쓸 때 다른 이름으로 올라가지 않게 */
+    sender = 'yura';
+    try { localStorage.setItem(LS_SENDER, 'yura'); } catch (e) {}
 
     var initial = loadLocal();
     var seeded = false;
@@ -1920,7 +2012,6 @@
     office = normalize(initial);
     if (seeded) saveLocal();
 
-    if (savedSender && (savedSender === 'yura' || agentById(savedSender))) sender = savedSender;
     if (paramDb) {
       var p = normalizeDbUrl(paramDb);
       if (p) {
