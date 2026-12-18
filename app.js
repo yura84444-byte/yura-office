@@ -609,8 +609,11 @@
     var live = conn === 'live';
     var chip = $('#conn-chip');
     var chipText = $('#conn-chip-text');
-    if (chip) chip.classList.toggle('is-live', live);
-    if (chipText) chipText.textContent = connText();
+    if (chip) {
+      chip.classList.toggle('is-live', live);
+      chip.title = conn === 'error' ? (connDetail || connText()) : 'AI 연동 설정 열기';
+    }
+    if (chipText) chipText.textContent = (conn === 'error' && connDetail) ? '연결 오류 · 로컬 저장 중' : connText();
 
     var st = $('#conn-status');
     var stText = $('#conn-status-text');
