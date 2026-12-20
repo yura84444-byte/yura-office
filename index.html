@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>율아오피스 · YUL-A OFFICE</title>
-<meta name="description" content="율아의 1인 AI 오피스 — 대표 유라와 비서 짱구(피클)·백호(Muse)가 함께 일하는 3D 미니어처 사내 공간. Firebase 실시간 동기화 지원." />
+<meta name="description" content="율아의 1인 AI 오피스 — 대표 유라와 비서 짱구(피클)·백호(Muse)·클로드(Claude)가 함께 일하는 3D 미니어처 사내 공간. Firebase 실시간 동기화 지원." />
 <meta name="theme-color" content="#f7f0e4" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='28' fill='%23ffe9cf'/%3E%3Cpath d='M18 50 L50 24 L82 50' fill='none' stroke='%23e8895a' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='28' y='48' width='44' height='30' rx='6' fill='%23fff7ea' stroke='%23e8895a' stroke-width='7'/%3E%3Crect x='43' y='58' width='14' height='20' rx='4' fill='%23a8c8f5'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" />
@@ -29,7 +29,7 @@
       <div class="brand-text">
         <p class="eyebrow">YUL-A OFFICE</p>
         <h1>율아오피스</h1>
-        <p class="head-sub">대표 유라 · 비서 짱구 &amp; 백호<span class="sub-dept"> · 6개 부서</span></p>
+        <p class="head-sub">대표 유라 · 비서 짱구 &amp; 백호 &amp; 클로드<span class="sub-dept"> · 6개 부서</span></p>
       </div>
     </div>
     <div class="head-right">
@@ -129,7 +129,7 @@
   <section class="panel summary-card">
     <div class="summary-head">
       <div>
-        <h2>AI 비서 <span id="agent-count">2</span>명이 사무실에 있어요</h2>
+        <h2>AI 비서 <span id="agent-count">3</span>명이 사무실에 있어요</h2>
         <p class="muted">상태를 누르면 일하는 중 · 완료 · 대기 중으로 바뀌고 바로 동기화돼요</p>
       </div>
       <div class="head-actions">
@@ -144,7 +144,7 @@
 
     <div class="summary-subhead">
       <h3>비서 상태</h3>
-      <span class="mini-pill ghost" id="head-status">근무중 3명 · 대표 유라 + 비서 짱구·백호</span>
+      <span class="mini-pill ghost" id="head-status">근무중 4명 · 대표 유라 + 비서 짱구·백호·클로드</span>
     </div>
     <div class="desks" id="desks"></div>
     <div class="agent-pills" id="agent-pills"></div>
@@ -165,7 +165,7 @@
       <div class="channel-icon" aria-hidden="true">#</div>
       <div class="chat-title">
         <h2>사내 채팅방 · 율아오피스</h2>
-        <p class="muted" id="chat-sub">부서원 3명 · 대표 유라 · 비서 짱구·백호</p>
+        <p class="muted" id="chat-sub">부서원 4명 · 대표 유라 · 비서 짱구·백호·클로드</p>
       </div>
       <button class="ghost-btn" id="btn-clear-chat" type="button" title="채팅 기록 지우기" aria-label="채팅 기록 지우기">🧹</button>
     </div>
@@ -259,6 +259,7 @@
           <option value="yura">대표</option>
           <option value="jjangu">짱구</option>
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
       </form>
@@ -309,6 +310,7 @@
         <select aria-label="담당자" data-first="jjangu">
           <option value="jjangu">짱구</option>
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
           <option value="yura">대표</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
@@ -356,6 +358,7 @@
         <input type="text" maxlength="90" placeholder="수업 준비로 챙길 일을 적어주세요" aria-label="영어·교육에 새 일 추가" />
         <select aria-label="담당자" data-first="muse">
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
           <option value="jjangu">짱구</option>
           <option value="yura">대표</option>
         </select>
@@ -412,6 +415,7 @@
         <input type="text" maxlength="90" placeholder="응모·후기·당첨 확인으로 챙길 일을 적어주세요" aria-label="체험단·부수입에 새 일 추가" />
         <select aria-label="담당자" data-first="muse">
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
           <option value="jjangu">짱구</option>
           <option value="yura">대표</option>
         </select>
@@ -469,6 +473,7 @@
         <select aria-label="담당자" data-first="jjangu">
           <option value="jjangu">짱구</option>
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
           <option value="yura">대표</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
@@ -525,6 +530,7 @@
         <select aria-label="담당자" data-first="jjangu">
           <option value="jjangu">짱구</option>
           <option value="muse">백호</option>
+          <option value="claude">클로드</option>
           <option value="yura">대표</option>
         </select>
         <button type="submit" class="chip-btn accent">+ 추가</button>
@@ -550,7 +556,7 @@
     <div class="modal-head">
       <div>
         <h2 id="connect-title">🔗 AI 연동</h2>
-        <p class="muted small">Firebase Realtime Database를 붙이면 짱구·백호와 실시간으로 같은 사무실을 써요.</p>
+        <p class="muted small">Firebase Realtime Database를 붙이면 짱구·백호·클로드와 실시간으로 같은 사무실을 써요.</p>
       </div>
       <button class="ghost-btn" type="button" data-close="modal-connect" aria-label="닫기">✕</button>
     </div>
@@ -609,7 +615,7 @@
           <li><strong>status</strong> 값은 <code>working</code> · <code>done</code> · <code>idle</code> 세 가지예요.</li>
           <li><strong>progress</strong>는 일(task)의 진행률이고 0~100 숫자예요. <code>done: true</code>면 100%로 계산돼요.</li>
           <li><strong>ts</strong>는 밀리초 타임스탬프이고, 채팅은 이 값으로 시간순 정렬해요.</li>
-          <li>에이전트 id는 <code>jjangu</code>, <code>muse</code>이고, 새로 초대한 AI는 자동으로 id가 붙어요.</li>
+          <li>에이전트 id는 <code>jjangu</code>, <code>muse</code>, <code>claude</code>이고, 새로 초대한 AI는 자동으로 id가 붙어요.</li>
           <li><strong>zone</strong>은 <code>ceo</code> · <code>life</code> · <code>english</code> · <code>side</code> · <code>finance</code> · <code>stock</code> 중 하나예요.</li>
           <li>URL을 <code>?db=</code> 뒤에 붙여 링크를 공유하면 열자마자 같은 사무실에 연결돼요.</li>
           <li>Google로 로그인하면 모든 REST 요청과 SSE 구독에 <code>?auth=&lt;idToken&gt;</code>이 자동으로 붙어요.</li>
@@ -625,7 +631,7 @@
     <div class="modal-head">
       <div>
         <h2 id="invite-title">+ 새 AI 초대</h2>
-        <p class="muted small">클로드(Claude)처럼 함께 일할 AI를 한 명 더 들여요.</p>
+        <p class="muted small">함께 일할 AI를 한 명 더 들여요. (기본 비서: 짱구·백호·클로드)</p>
       </div>
       <button class="ghost-btn" type="button" data-close="modal-invite" aria-label="닫기">✕</button>
     </div>
@@ -633,15 +639,15 @@
     <form id="invite-form" class="invite-form" autocomplete="off">
       <label class="field">
         <span class="field-label">이름</span>
-        <input id="invite-name" type="text" maxlength="20" placeholder="클로드" required />
+        <input id="invite-name" type="text" maxlength="20" placeholder="예: 제미나이" required />
       </label>
       <label class="field">
         <span class="field-label">표시 이름</span>
-        <input id="invite-label" type="text" maxlength="24" placeholder="클로드 (Claude)" />
+        <input id="invite-label" type="text" maxlength="24" placeholder="예: 제미나이 (Gemini)" />
       </label>
       <label class="field">
         <span class="field-label">역할</span>
-        <input id="invite-role" type="text" maxlength="24" placeholder="비서 · Claude" />
+        <input id="invite-role" type="text" maxlength="24" placeholder="예: 비서 · Gemini" />
       </label>
       <label class="field">
         <span class="field-label">이모지</span>
