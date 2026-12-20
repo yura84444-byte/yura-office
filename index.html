@@ -177,10 +177,14 @@
     <form class="composer" id="composer" autocomplete="off">
       <div class="sender-row" id="sender-pills" role="group" aria-label="보내는 사람 선택"></div>
       <div class="quick-row" id="quick-chips" role="group" aria-label="빠른 메모"></div>
+      <div class="attach-tray" id="attach-tray" aria-live="polite" aria-label="첨부할 파일" hidden></div>
       <div class="compose-row">
         <input id="message-input" type="text" maxlength="400" placeholder="대표(나) 이름으로 협업 메모를 남기세요" aria-label="메시지 내용" />
+        <button class="attach-btn" id="btn-attach" type="button" title="파일 첨부 (사진·PDF·한글·엑셀·압축파일 등)" aria-label="파일 첨부">📎<span class="attach-btn-text">파일</span></button>
+        <input id="file-input" class="file-input" type="file" multiple hidden aria-label="첨부할 파일 선택" accept="image/*,.pdf,.txt,.md,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.zip,.7z,.tar,.gz,.rar,.alz" />
         <button class="send-btn" id="btn-send" type="submit">올리기</button>
       </div>
+      <p class="attach-hint" id="attach-hint">📎 사진은 자동으로 줄여 저장되고, 일반 파일은 1.5MB까지(한 메모에 4개까지) 붙일 수 있어요 · 글만 / 파일만 / 글+파일 모두 가능</p>
     </form>
   </section>
 
@@ -656,6 +660,21 @@
     <div class="invited-list">
       <p class="field-label">이미 초대한 AI</p>
       <div id="invited-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 첨부 이미지 크게 보기 ─────────────────────────── -->
+<div class="modal-backdrop viewer-backdrop" id="modal-viewer" hidden>
+  <div class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-name">
+    <div class="viewer-head">
+      <span class="viewer-name" id="viewer-name">첨부 이미지</span>
+      <button class="ghost-btn" type="button" id="viewer-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="viewer-stage"><img id="viewer-img" alt="첨부 이미지 미리보기" /></div>
+    <div class="viewer-foot">
+      <span class="muted small" id="viewer-meta"></span>
+      <button class="chip-btn accent" type="button" id="viewer-download">⬇ 다운로드</button>
     </div>
   </div>
 </div>

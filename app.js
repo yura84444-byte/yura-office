@@ -258,10 +258,23 @@
   var dbUrl = '';
   var conn = 'local';        // local | connecting | live | error
   var connDetail = '';
-  var es = null;
+  var streams = [];
   var sender = 'yura';
   var activeTab = 'chat';
   var lastMsgCount = 0;
+
+  /* 파일 첨부: 파일 데이터는 /office/files/{id} 에 두고, 메시지에는 목록만 넣는다 */
+  var MAX_ATTACH = 4;
+  var MAX_FILE_BYTES = 1.5 * 1024 * 1024;              /* 일반 파일 1개당 1.5MB */
+  var MAX_DATA_CHARS = Math.round(2.1 * 1024 * 1024);  /* Data URL 길이 상한(원본 약 1.5MB) */
+  var MAX_IMAGE_SRC_BYTES = 15 * 1024 * 1024;          /* 원본 이미지 상한(자동 축소) */
+  var IMAGE_KEEP_BYTES = 350 * 1024;                   /* 이 이하는 원본 그대로 */
+  var IMAGE_MAX_DIM = 1280;                            /* 긴 변 최대 픽셀 */
+  var OFFICE_DATA_PATHS = ['/agents', '/messages', '/tasks', '/meta'];
+  var pendingFiles = [];
+  var fileCache = {};
+  var fileErrors = {};
+  var viewerAttachment = null;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -560,7 +573,8 @@
 
   function reconnectForAuth() {
     if (!dbUrl) return;
-    if (es) { es.close(); es = null; }
+    closeStreams();
+    fileErrors = {};
     setConn('connecting');
     loadRemote().then(function () {
       setConn('live');
@@ -590,6 +604,12 @@
   }
   function baseUrl() {
     return dbUrl.replace(/\/+$/, '').replace(/\/office\.json$/, '');
+  }
+  function officeSubUrl(path) {
+    return baseUrl() + '/office' + path + '.json';
+  }
+  function fileUrl(id) {
+    return baseUrl() + '/office/files/' + encodeURIComponent(id) + '.json';
   }
 
   function setConn(state, detail) {
@@ -657,13 +677,18 @@
   }
 
   function loadRemote() {
+    /* /office/files(첨부 데이터)는 용량이 커서 통째로 받지 않고, 메타 데이터만 나눠서 읽는다 */
     return getAuthToken().then(function (token) {
-      return fetchJson(withAuth(officeUrl(), token), { cache: 'no-store' }, 8000);
-    }).then(function (res) {
-      if (!res.ok) throw new Error(firebaseHint(res.status));
-      return res.json();
-    }).then(function (data) {
-      if (data && typeof data === 'object') {
+      return Promise.all(OFFICE_DATA_PATHS.map(function (p) {
+        return fetchJson(withAuth(officeSubUrl(p), token), { cache: 'no-store' }, 10000).then(function (res) {
+          if (!res.ok) throw new Error(firebaseHint(res.status));
+          return res.json();
+        });
+      }));
+    }).then(function (parts) {
+      var data = {};
+      OFFICE_DATA_PATHS.forEach(function (p, i) { data[p.slice(1)] = parts[i]; });
+      if (data.agents || data.messages || data.tasks || data.meta) {
         office = normalize(data);
         saveLocal();
         renderAll();
@@ -676,12 +701,19 @@
 
   function pushSnapshot() {
     if (!dbUrl) return Promise.resolve(false);
+    /* PATCH라서 /office/files(첨부 데이터)를 지우지 않는다 */
+    var payload = {
+      agents: office.agents || {},
+      messages: office.messages || {},
+      tasks: office.tasks || {},
+      meta: office.meta || {}
+    };
     return getAuthToken().then(function (token) {
       return fetchJson(withAuth(officeUrl(), token), {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(office)
-      }, 8000);
+        body: JSON.stringify(payload)
+      }, 10000);
     }).then(function (res) {
       if (!res.ok) throw new Error(firebaseHint(res.status));
       return true;
@@ -761,50 +793,67 @@
     });
   }
 
+  function closeStreams() {
+    streams.forEach(function (s) { try { s.close(); } catch (e) {} });
+    streams = [];
+  }
+
+  function joinStreamPath(prefix, rel) {
+    var r = rel || '/';
+    var full = (prefix || '') + (r === '/' ? '' : r);
+    if (!full || full === '/') return '/';
+    return full.replace(/\/+/g, '/');
+  }
+
   function subscribe() {
-    if (es) { es.close(); es = null; }
+    if (streams.length) { closeStreams(); }
     if (!dbUrl) { setConn('local'); return; }
     if (typeof EventSource === 'undefined') { setConn('error', '이 브라우저는 실시간 연결을 지원하지 않아요'); return; }
 
     setConn('connecting');
     getAuthToken().then(function (token) {
       if (!dbUrl) return;
-      try {
-        es = new EventSource(withAuth(officeUrl(), token));
-      } catch (e) {
-        setConn('error', '실시간 연결을 열 수 없어요');
-        return;
-      }
-
-      es.addEventListener('open', function () { setConn('live'); });
-      es.addEventListener('keep-alive', function () { if (conn !== 'live') setConn('live'); });
-      es.addEventListener('put', function (e) {
-        var payload = parseEvent(e);
-        if (!payload) return;
-        applyPut(payload.path || '/', payload.data === undefined ? null : payload.data);
-        onRemoteChange();
-        setConn('live');
-      });
-      es.addEventListener('patch', function (e) {
-        var payload = parseEvent(e);
-        if (!payload) return;
-        applyPatch(payload.path || '/', payload.data);
-        onRemoteChange();
-        setConn('live');
-      });
-      es.addEventListener('cancel', function () {
-        setConn('error', '권한이 없어 실시간 연결이 닫혔어요');
-      });
-      es.addEventListener('auth_revoked', function () {
-        setConn('error', '인증이 만료됐어요');
-        var u = authUser || (fbAuth && fbAuth.currentUser);
-        if (u && typeof u.getIdToken === 'function') {
-          u.getIdToken(true).then(function () { subscribe(); }, function () {});
+      /* /office/files(첨부 데이터)는 구독하지 않고, 작은 메타 데이터만 경로별로 구독한다 */
+      OFFICE_DATA_PATHS.forEach(function (p) {
+        var s;
+        try {
+          s = new EventSource(withAuth(officeSubUrl(p), token));
+        } catch (e) {
+          setConn('error', '실시간 연결을 열 수 없어요');
+          return;
         }
+        streams.push(s);
+
+        s.addEventListener('open', function () { setConn('live'); });
+        s.addEventListener('keep-alive', function () { if (conn !== 'live') setConn('live'); });
+        s.addEventListener('put', function (e) {
+          var payload = parseEvent(e);
+          if (!payload) return;
+          applyPut(joinStreamPath(p, payload.path), payload.data === undefined ? null : payload.data);
+          onRemoteChange();
+          setConn('live');
+        });
+        s.addEventListener('patch', function (e) {
+          var payload = parseEvent(e);
+          if (!payload) return;
+          applyPatch(joinStreamPath(p, payload.path), payload.data);
+          onRemoteChange();
+          setConn('live');
+        });
+        s.addEventListener('cancel', function () {
+          setConn('error', '권한이 없어 실시간 연결이 닫혔어요');
+        });
+        s.addEventListener('auth_revoked', function () {
+          setConn('error', '인증이 만료됐어요');
+          var u = authUser || (fbAuth && fbAuth.currentUser);
+          if (u && typeof u.getIdToken === 'function') {
+            u.getIdToken(true).then(function () { subscribe(); }, function () {});
+          }
+        });
+        s.onerror = function () {
+          if (conn === 'live' || conn === 'connecting') setConn('error', '연결이 끊겨 다시 시도하는 중');
+        };
       });
-      es.onerror = function () {
-        if (conn === 'live' || conn === 'connecting') setConn('error', '연결이 끊겨 다시 시도하는 중');
-      };
     });
   }
 
@@ -1078,8 +1127,428 @@
     var ll = $('#lounge-last');
     if (ll) {
       var last = todayMsgs[todayMsgs.length - 1];
-      ll.textContent = last ? (msgSenderName(last) || '') + ' · ' + last.text : '아직 메모가 없어요. 채팅방에서 첫 메모를 남겨보세요.';
+      ll.textContent = last ? (msgSenderName(last) || '') + ' · ' + (last.text || attachmentSummary(last)) : '아직 메모가 없어요. 채팅방에서 첫 메모를 남겨보세요.';
     }
+  }
+
+  /* ── 파일 첨부 도우미 ────────────────────────────────── */
+  function attachmentsOf(m) {
+    var raw = m && m.attachments;
+    if (!raw) return [];
+    var arr = Array.isArray(raw) ? raw : Object.keys(raw).map(function (k) { return raw[k]; });
+    return arr.filter(function (a) { return a && typeof a === 'object' && a.id; }).map(function (a) {
+      return {
+        id: String(a.id),
+        name: a.name || '파일',
+        type: a.type || '',
+        size: Number(a.size) || 0,
+        kind: a.kind === 'image' ? 'image' : 'file'
+      };
+    });
+  }
+
+  function attachmentSummary(m) {
+    var atts = attachmentsOf(m);
+    if (!atts.length) return '';
+    var imgs = atts.filter(function (a) { return a.kind === 'image'; }).length;
+    var files = atts.length - imgs;
+    var parts = [];
+    if (imgs) parts.push('📷 사진 ' + imgs + '장');
+    if (files) parts.push('📎 파일 ' + files + '개');
+    return parts.join(' · ');
+  }
+
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
+  }
+
+  function fileEmoji(a) {
+    var name = String((a && a.name) || '').toLowerCase();
+    var type = String((a && a.type) || '').toLowerCase();
+    var ext = name.indexOf('.') !== -1 ? name.slice(name.lastIndexOf('.') + 1) : '';
+    if (ext === 'pdf' || type === 'application/pdf') return '📕';
+    if (ext === 'hwp' || ext === 'hwpx') return '📘';
+    if (ext === 'doc' || ext === 'docx' || ext === 'rtf' || type.indexOf('word') !== -1) return '📝';
+    if (ext === 'xls' || ext === 'xlsx' || ext === 'csv' || type.indexOf('sheet') !== -1 || type.indexOf('excel') !== -1) return '📊';
+    if (ext === 'ppt' || ext === 'pptx' || type.indexOf('presentation') !== -1) return '📽️';
+    if (ext === 'zip' || ext === '7z' || ext === 'rar' || ext === 'alz' || ext === 'tar' || ext === 'gz') return '🗜️';
+    if (ext === 'txt' || ext === 'md' || type.indexOf('text') === 0) return '📄';
+    if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || ext === 'gif' || type.indexOf('image') === 0) return '🖼️';
+    return '📎';
+  }
+
+  function mimeOfDataUrl(d) {
+    var m = /^data:([^;,]+)/i.exec(d || '');
+    return m ? m[1] : '';
+  }
+
+  function dataUrlBytes(d) {
+    var i = (d || '').indexOf(',');
+    if (i < 0) return 0;
+    var head = d.slice(0, i), body = d.slice(i + 1);
+    if (/;base64/i.test(head)) {
+      var pad = body.slice(-2) === '==' ? 2 : (body.slice(-1) === '=' ? 1 : 0);
+      return Math.max(0, Math.floor(body.length * 3 / 4) - pad);
+    }
+    return body.length;
+  }
+
+  function dataUrlToBlob(dataUrl, fallbackType) {
+    var comma = dataUrl.indexOf(',');
+    var head = dataUrl.slice(5, comma);
+    var body = dataUrl.slice(comma + 1);
+    var type = head.split(';')[0] || fallbackType || 'application/octet-stream';
+    if (!/;base64/i.test(head)) {
+      return new Blob([decodeURIComponent(body)], { type: type });
+    }
+    var bin = atob(body);
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: type });
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(new Error('파일을 읽지 못했어요')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function loadImageElement(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('이미지를 열지 못했어요')); };
+      img.src = url;
+    });
+  }
+
+  function encodeCanvas(img, scale, quality, mime) {
+    var w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+    var h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    if (mime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL(mime, quality);
+  }
+
+  function compressImage(file) {
+    return loadImageElement(file).then(function (img) {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (!w || !h) throw new Error('이미지를 열지 못했어요');
+      var baseScale = Math.min(1, IMAGE_MAX_DIM / Math.max(w, h));
+      var probe = encodeCanvas(img, Math.min(baseScale, 0.25), 0.5, 'image/webp');
+      var mime = probe.indexOf('data:image/webp') === 0 ? 'image/webp' : 'image/jpeg';
+      var scales = [baseScale, baseScale * 0.75, baseScale * 0.55, baseScale * 0.4];
+      var qualities = [0.85, 0.72, 0.6];
+      for (var s = 0; s < scales.length; s++) {
+        if (scales[s] <= 0) continue;
+        for (var q = 0; q < qualities.length; q++) {
+          var url = encodeCanvas(img, scales[s], qualities[q], mime);
+          if (url.length <= MAX_DATA_CHARS) return url;
+        }
+      }
+      throw new Error('이미지를 줄여도 너무 커요');
+    });
+  }
+
+  function prepareImageAttachment(file, name) {
+    // 작은 이미지는 원본 그대로(투명·움직이는 GIF 보존), 큰 이미지는 줄여서 저장
+    if (file.size <= IMAGE_KEEP_BYTES) {
+      return readFileAsDataUrl(file).then(function (dataUrl) {
+        if (dataUrl.length <= MAX_DATA_CHARS) return dataUrl;
+        return compressImage(file);
+      });
+    }
+    return compressImage(file);
+  }
+
+  function prepareAttachment(file) {
+    var name = file.name || '파일';
+    var type = file.type || '';
+    var isImage = /^image\//i.test(type) || /\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i.test(name);
+    if (isImage) {
+      if (file.size > MAX_IMAGE_SRC_BYTES) {
+        return Promise.reject(new Error('사진이 15MB를 넘어 첨부할 수 없어요'));
+      }
+      return prepareImageAttachment(file, name).then(function (dataUrl) {
+        return {
+          id: uid('f'),
+          name: name,
+          type: mimeOfDataUrl(dataUrl) || type || 'image/*',
+          size: dataUrlBytes(dataUrl),
+          kind: 'image',
+          dataUrl: dataUrl
+        };
+      });
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return Promise.reject(new Error('1.5MB를 넘는 파일은 첨부할 수 없어요'));
+    }
+    return readFileAsDataUrl(file).then(function (dataUrl) {
+      if (dataUrl.length > MAX_DATA_CHARS) throw new Error('1.5MB를 넘는 파일은 첨부할 수 없어요');
+      return {
+        id: uid('f'),
+        name: name,
+        type: type,
+        size: file.size,
+        kind: 'file',
+        dataUrl: dataUrl
+      };
+    });
+  }
+
+  function addPendingFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var room = MAX_ATTACH - pendingFiles.length;
+    if (room <= 0) {
+      toast('한 메모에는 파일을 최대 ' + MAX_ATTACH + '개까지 붙일 수 있어요');
+      return;
+    }
+    if (files.length > room) {
+      toast('한 메모에 ' + MAX_ATTACH + '개까지라 ' + room + '개만 붙일게요');
+      files = files.slice(0, room);
+    }
+    files.forEach(function (file) {
+      var item = { key: uid('p'), name: file.name || '파일', state: 'reading', attachment: null, error: '' };
+      pendingFiles.push(item);
+      renderAttachTray();
+      prepareAttachment(file).then(function (att) {
+        item.state = 'ready';
+        item.attachment = att;
+        item.name = att.name;
+        fileCache[att.id] = att.dataUrl;
+        renderAttachTray();
+      }).catch(function (err) {
+        item.state = 'error';
+        item.error = (err && err.message) || '첨부할 수 없어요';
+        renderAttachTray();
+        toast(item.name + ': ' + item.error);
+      });
+    });
+  }
+
+  function renderAttachTray() {
+    var tray = $('#attach-tray');
+    if (!tray) return;
+    tray.innerHTML = '';
+    if (!pendingFiles.length) { tray.hidden = true; return; }
+    tray.hidden = false;
+    pendingFiles.forEach(function (item) {
+      var row = el('div', 'attach-item' + (item.state === 'error' ? ' is-error' : ''));
+      var thumb = el('span', 'attach-item-thumb');
+      if (item.state === 'ready' && item.attachment && item.attachment.kind === 'image') {
+        var img = document.createElement('img');
+        img.src = item.attachment.dataUrl;
+        img.alt = '';
+        thumb.appendChild(img);
+      } else if (item.state === 'reading') {
+        thumb.textContent = '…';
+      } else if (item.state === 'error') {
+        thumb.textContent = '⚠️';
+      } else {
+        thumb.textContent = fileEmoji(item.attachment || { name: item.name });
+      }
+      row.appendChild(thumb);
+      var meta = el('span', 'attach-item-meta');
+      meta.appendChild(el('span', 'attach-item-name', item.name));
+      var sizeText;
+      if (item.state === 'reading') sizeText = '준비하는 중…';
+      else if (item.state === 'error') sizeText = item.error || '첨부할 수 없어요';
+      else sizeText = fmtBytes(item.attachment.size) + (item.attachment.kind === 'image' ? ' · 이미지' : '');
+      meta.appendChild(el('span', 'attach-item-size', sizeText));
+      row.appendChild(meta);
+      var x = el('button', 'attach-item-x', '✕');
+      x.type = 'button';
+      x.title = '첨부 취소';
+      x.setAttribute('aria-label', item.name + ' 첨부 취소');
+      x.addEventListener('click', function () {
+        pendingFiles = pendingFiles.filter(function (p) { return p.key !== item.key; });
+        renderAttachTray();
+      });
+      row.appendChild(x);
+      tray.appendChild(row);
+    });
+  }
+
+  function fetchFile(id) {
+    if (fileCache[id]) return Promise.resolve(fileCache[id]);
+    if (fileErrors[id] && Date.now() - fileErrors[id] < 15000) return Promise.resolve(null);
+    if (!dbUrl) { fileErrors[id] = Date.now(); return Promise.resolve(null); }
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(fileUrl(id), token), { cache: 'no-store' }, 15000);
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (entry) {
+      var data = entry && typeof entry === 'object' ? entry.data : (typeof entry === 'string' ? entry : '');
+      if (typeof data !== 'string' || data.indexOf('data:') !== 0) throw new Error('empty');
+      fileCache[id] = data;
+      delete fileErrors[id];
+      return data;
+    }).catch(function () {
+      fileErrors[id] = Date.now();
+      return null;
+    });
+  }
+
+  function uploadFile(att) {
+    if (!dbUrl) return Promise.resolve(true);
+    var entry = {
+      id: att.id,
+      name: att.name,
+      type: att.type || '',
+      size: att.size || 0,
+      kind: att.kind === 'image' ? 'image' : 'file',
+      data: att.dataUrl,
+      uploader: sender,
+      ts: Date.now()
+    };
+    return getAuthToken().then(function (token) {
+      return fetchJson(withAuth(fileUrl(att.id), token), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry)
+      }, 25000);
+    }).then(function (res) {
+      if (!res.ok) throw new Error(firebaseHint(res.status));
+      if (conn !== 'live') setConn('live');
+      return true;
+    }).catch(function (err) {
+      setConn('error', (err && err.message) || '연결 오류');
+      throw err;
+    });
+  }
+
+  function downloadAttachment(a) {
+    fetchFile(a.id).then(function (dataUrl) {
+      if (!dataUrl) { toast('파일을 불러오지 못했어요. 로그인 상태를 확인해 주세요'); return; }
+      try {
+        var blob = dataUrlToBlob(dataUrl, a.type);
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = a.name || '첨부파일';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      } catch (e) {
+        toast('다운로드하지 못했어요');
+      }
+    });
+  }
+
+  function openViewer(a) {
+    var modal = $('#modal-viewer');
+    if (!modal) return;
+    viewerAttachment = a;
+    var nameEl = $('#viewer-name');
+    if (nameEl) nameEl.textContent = a.name || '첨부 이미지';
+    var metaEl = $('#viewer-meta');
+    if (metaEl) metaEl.textContent = fmtBytes(a.size) + ' · 이미지';
+    var img = $('#viewer-img');
+    if (img) {
+      img.alt = a.name || '첨부 이미지';
+      img.removeAttribute('src');
+      if (fileCache[a.id]) {
+        img.src = fileCache[a.id];
+      } else {
+        fetchFile(a.id).then(function (d) {
+          if (d && viewerAttachment && viewerAttachment.id === a.id) img.src = d;
+          else if (!d) toast('이미지를 불러오지 못했어요. 로그인 상태를 확인해 주세요');
+        });
+      }
+    }
+    modal.hidden = false;
+  }
+
+  function closeViewer() {
+    var modal = $('#modal-viewer');
+    if (modal) modal.hidden = true;
+    viewerAttachment = null;
+    var img = $('#viewer-img');
+    if (img) img.removeAttribute('src');
+  }
+
+  function renderImageAttachment(a) {
+    var card = el('div', 'attachment is-image');
+    var btn = el('button', 'attachment-thumb-btn is-loading');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', a.name + ' 크게 보기');
+    var img = document.createElement('img');
+    img.alt = a.name || '첨부 이미지';
+    img.loading = 'lazy';
+    btn.appendChild(img);
+
+    var apply = function (dataUrl) {
+      if (!dataUrl) {
+        btn.classList.remove('is-loading');
+        btn.classList.add('is-error');
+        return;
+      }
+      img.src = dataUrl;
+      btn.classList.remove('is-loading', 'is-error');
+    };
+    if (fileCache[a.id]) apply(fileCache[a.id]);
+    else if (fileErrors[a.id] && Date.now() - fileErrors[a.id] < 15000) {
+      btn.classList.remove('is-loading');
+      btn.classList.add('is-error');
+    } else {
+      fetchFile(a.id).then(apply);
+    }
+    btn.addEventListener('click', function () { openViewer(a); });
+    card.appendChild(btn);
+
+    var foot = el('div', 'attachment-image-foot');
+    foot.appendChild(el('span', 'attachment-image-name', a.name));
+    var dl = el('button', 'attachment-dl', '⬇');
+    dl.type = 'button';
+    dl.title = '다운로드';
+    dl.setAttribute('aria-label', a.name + ' 다운로드');
+    dl.addEventListener('click', function () { downloadAttachment(a); });
+    foot.appendChild(dl);
+    card.appendChild(foot);
+    return card;
+  }
+
+  function renderFileAttachment(a) {
+    var card = el('div', 'attachment is-file');
+    card.appendChild(el('span', 'attachment-icon', fileEmoji(a)));
+    var meta = el('span', 'attachment-meta');
+    meta.appendChild(el('span', 'attachment-name', a.name));
+    meta.appendChild(el('span', 'attachment-size', fmtBytes(a.size)));
+    card.appendChild(meta);
+    var dl = el('button', 'attachment-dl', '⬇ 다운로드');
+    dl.type = 'button';
+    dl.setAttribute('aria-label', a.name + ' 다운로드');
+    dl.addEventListener('click', function () { downloadAttachment(a); });
+    card.appendChild(dl);
+    return card;
+  }
+
+  function renderAttachments(atts) {
+    var wrap = el('div', 'msg-attachments');
+    atts.forEach(function (a) {
+      if (a.kind === 'image') wrap.appendChild(renderImageAttachment(a));
+      else wrap.appendChild(renderFileAttachment(a));
+    });
+    return wrap;
   }
 
   /* ── 렌더: 채팅 ──────────────────────────────────────── */
@@ -1087,7 +1556,7 @@
     var byId = {};
     Object.keys(office.messages).forEach(function (key) {
       var m = office.messages[key];
-      if (!m || typeof m !== 'object' || !m.text) return;
+      if (!m || typeof m !== 'object' || (!m.text && !attachmentsOf(m).length)) return;
       var id = m.id || key;
       var entry = { key: key, m: m };
       if (!byId[id]) { byId[id] = entry; return; }
@@ -1124,7 +1593,9 @@
       who.appendChild(el('span', 'msg-name', msgSenderName(m) || (isMe ? '대표(나)' : '직원')));
       if (m.role) who.appendChild(el('span', 'msg-role', m.role));
       body.appendChild(who);
-      body.appendChild(el('div', 'msg-bubble', m.text));
+      var atts = attachmentsOf(m);
+      if (m.text) body.appendChild(el('div', 'msg-bubble', m.text));
+      if (atts.length) body.appendChild(renderAttachments(atts));
       body.appendChild(el('span', 'msg-time', fmtTime(tsOf(m))));
       row.appendChild(body);
 
@@ -1175,11 +1646,37 @@
     });
   }
 
-  function sendMessage(text) {
-    var msg = text.trim();
-    if (!msg) return;
+  function submitComposer() {
+    var input = $('#message-input');
+    var text = input ? input.value : '';
+    if (pendingFiles.some(function (p) { return p.state === 'reading'; })) {
+      toast('파일을 준비하고 있어요. 잠시만 기다려 주세요');
+      return;
+    }
+    if (pendingFiles.some(function (p) { return p.state === 'error'; })) {
+      toast('첨부할 수 없는 파일이 있어요. ✕로 빼 주세요');
+      return;
+    }
+    var atts = pendingFiles.map(function (p) { return p.attachment; }).filter(Boolean);
+    if (!String(text || '').trim() && !atts.length) {
+      if (input) input.focus();
+      return;
+    }
+    pendingFiles = [];
+    renderAttachTray();
+    sendMessage(text, atts);
+    if (input) { input.value = ''; input.focus(); }
+  }
+
+  function sendMessage(text, attachments) {
+    var msg = String(text || '').trim();
+    var atts = attachments || [];
+    if (!msg && !atts.length) return false;
     var a = agentById(sender);
     var now = Date.now();
+    var metas = atts.map(function (att) {
+      return { id: att.id, name: att.name, type: att.type || '', size: att.size || 0, kind: att.kind === 'image' ? 'image' : 'file' };
+    });
     var out = {
       id: uid('m'),
       senderId: sender,
@@ -1188,17 +1685,22 @@
       text: msg,
       ts: now
     };
-    // 화면에 먼저 반영(임시 키) → Firebase에는 POST로 추가
+    if (metas.length) out.attachments = metas;
+    // 화면에 먼저 반영(임시 키) → Firebase에는 파일 → 메시지 순서로 저장
     var tempKey = 'local_' + out.id;
     office.messages[tempKey] = out;
     renderAll();
     saveLocal();
 
     if (dbUrl) {
-      postMessage(out).catch(function () {
-        toast('전송은 못 했지만 이 브라우저에는 저장했어요');
+      var uploads = atts.length ? Promise.all(atts.map(function (att) { return uploadFile(att); })) : Promise.resolve();
+      uploads.then(function () {
+        return postMessage(out);
+      }).catch(function () {
+        toast(atts.length ? '파일을 올리지 못했어요. 로그인 상태와 연결을 확인해 주세요' : '전송은 못 했지만 이 브라우저에는 저장했어요');
       });
     }
+    return true;
   }
 
   /* ── 렌더: 태스크 ────────────────────────────────────── */
@@ -1695,7 +2197,7 @@
     var prevText = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
 
-    var probe = url + '/office.json';
+    var probe = url + '/office/agents.json';
     getAuthToken().then(function (token) {
       return fetchJson(withAuth(probe, token), { cache: 'no-store' }, 9000);
     }).then(function (res) {
@@ -1704,14 +2206,11 @@
     }).then(function (data) {
       dbUrl = url;
       try { localStorage.setItem(LS_DB, dbUrl); localStorage.removeItem(LS_DB_OFF); } catch (e) {}
-      var hasRemote = data && typeof data === 'object' && (data.agents || data.messages || data.tasks);
+      var hasRemote = data && typeof data === 'object' && Object.keys(data).length > 0;
       if (hasRemote) {
-        office = normalize(data);
-        saveLocal();
-        renderAll();
-        setConn('live');
-        subscribe();
         return loadRemote().then(function () {
+          setConn('live');
+          subscribe();
           toast('연결됐어요! 백호의 사무실 데이터를 불러왔어요');
         });
       }
@@ -1735,7 +2234,7 @@
   function disconnect() {
     dbUrl = '';
     try { localStorage.removeItem(LS_DB); localStorage.setItem(LS_DB_OFF, '1'); } catch (e) {}
-    if (es) { es.close(); es = null; }
+    closeStreams();
     setConn('local');
     updateGuide();
     toast('로컬 데모 모드로 돌아왔어요');
@@ -1749,7 +2248,8 @@
       { method: 'GET', path: '/office.json', desc: '전체 상태 읽기' },
       { method: 'GET', path: '/office/agents/muse.json', desc: '백호 상태 읽기' },
       { method: 'PATCH', path: '/office/agents/muse.json', desc: '백호 상태 쓰기 (status · task)' },
-      { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id)' },
+      { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id, attachments 목록 포함 가능)' },
+      { method: 'PUT', path: '/office/files/<fileId>.json', desc: '첨부 파일 데이터 저장 (Data URL) · 필요할 때만 읽기' },
       { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 진행률·완료 처리 ({"progress": 50, "done": false})' },
       { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
     ];
@@ -1863,17 +2363,57 @@
       }
     });
 
-    // 채팅 전송
+    // 채팅 전송 (글만 · 파일만 · 글+파일)
     var form = $('#composer');
     if (form) {
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
-        var input = $('#message-input');
-        if (!input) return;
-        sendMessage(input.value);
-        input.value = '';
-        input.focus();
+        submitComposer();
       });
+      form.addEventListener('dragover', function (ev) {
+        if (ev.dataTransfer && ev.dataTransfer.types && Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') !== -1) {
+          ev.preventDefault();
+          form.classList.add('is-dragover');
+        }
+      });
+      form.addEventListener('dragleave', function () { form.classList.remove('is-dragover'); });
+      form.addEventListener('drop', function (ev) {
+        form.classList.remove('is-dragover');
+        if (!ev.dataTransfer || !ev.dataTransfer.files || !ev.dataTransfer.files.length) return;
+        ev.preventDefault();
+        addPendingFiles(ev.dataTransfer.files);
+      });
+    }
+
+    // 📎 파일 첨부 버튼 · 파일 선택 · 붙여넣기
+    var attachBtn = $('#btn-attach');
+    var fileInput = $('#file-input');
+    if (attachBtn && fileInput) {
+      attachBtn.addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function () {
+        addPendingFiles(fileInput.files);
+        fileInput.value = '';
+      });
+    }
+    var msgInput = $('#message-input');
+    if (msgInput) {
+      msgInput.addEventListener('paste', function (ev) {
+        var cd = ev.clipboardData;
+        if (!cd || !cd.files || !cd.files.length) return;
+        var hasText = cd.getData && cd.getData('text/plain');
+        if (!hasText) ev.preventDefault();
+        addPendingFiles(cd.files);
+      });
+    }
+
+    // 첨부 이미지 크게 보기
+    var viewerClose = $('#viewer-close');
+    if (viewerClose) viewerClose.addEventListener('click', closeViewer);
+    var viewerDl = $('#viewer-download');
+    if (viewerDl) viewerDl.addEventListener('click', function () { if (viewerAttachment) downloadAttachment(viewerAttachment); });
+    var viewerModal = $('#modal-viewer');
+    if (viewerModal) {
+      viewerModal.addEventListener('click', function (ev) { if (ev.target === viewerModal) closeViewer(); });
     }
 
     // 채팅 비우기
@@ -1882,9 +2422,13 @@
       clearBtn.addEventListener('click', function () {
         if (!window.confirm('채팅 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
         office.messages = {};
+        pendingFiles = [];
+        fileCache = {};
+        fileErrors = {};
+        renderAttachTray();
         renderAll();
         saveLocal();
-        if (dbUrl) pushPatch({ messages: null }).catch(function () {});
+        if (dbUrl) pushPatch({ messages: null, files: null }).catch(function () {});
         toast('채팅 기록을 지웠어요');
       });
     }

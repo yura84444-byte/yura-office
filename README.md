@@ -13,7 +13,7 @@
 | --- | --- |
 | 3D 오피스 지도 | 6개 방(대표실 · 생활·이사 · 주식투자방 · 영어·교육 · 체험단·부수입 · 지원금·재무)이 한눈에 들어오는 아이소메트릭 미니어처 오피스. 방 말풍선 핀을 누르면 점선 보더로 하이라이트되고 아래 해당 부서 패널로 이동해요. |
 | 바로가기 4개 | `Gmail ↗`, `GitHub ↗`, `할 일 보드`, `비서에게 요청` |
-| 사내 채팅방 (기본) | `# 율아오피스` 채널. 보내는 사람 기본값은 `대표(나)`(yura)라서 로그인 후 바로 대표 이름으로 협업 메모를 남길 수 있어요. |
+| 사내 채팅방 (기본) | `# 율아오피스` 채널. 보내는 사람 기본값은 `대표(나)`(yura)라서 로그인 후 바로 대표 이름으로 협업 메모를 남길 수 있어요. 📎 **파일 첨부**(사진·PDF·한글·워드·엑셀·압축파일 등)로 글만 / 파일만 / 글+파일을 한 메모에 올릴 수 있어요. 사진은 클릭해 크게 보기·다운로드, 일반 파일은 이름·용량·다운로드 버튼으로 보여요. |
 | 진행률 · 할 일 보드 | 오피스 전체 진행률과 사람별(대표·짱구·백호·초대한 AI) 진행률 게이지. 일마다 `0→25→50→75→100%` 버튼으로 진행률을 올리고 체크박스로 완료 처리해요. |
 | 대표실 | 오늘의 포커스 + 맡긴 일 목록(추가·완료 체크·삭제) |
 | 생활·이사 | 2027-02-17 대구 이사 D-day, 출발/도착 지역, 방문견적 4곳, 폐기물 수거 메모와 준비 체크리스트 |
@@ -53,16 +53,29 @@ DB URL을 따로 입력하지 않아도 `firebaseConfig.databaseURL`(`https://yu
 ```
 office
 ├── agents/{agentId}     { id, name, label, role, emoji, initial, status, task, tone, updatedAt }
-├── messages/{pushId}    { id, senderId, senderName, role, text, ts }
+├── messages/{pushId}    { id, senderId, senderName, role, text, ts, attachments?: [{ id, name, type, size, kind }] }
+├── files/{fileId}       { id, name, type, size, kind, data, uploader, ts }   — 첨부 데이터(Data URL), 필요할 때만 읽음
 ├── tasks/{taskId}       { id, zone, owner, title, note, done, progress, createdAt, doneAt }
 └── meta                 { focus, updatedAt, version }
 ```
+
+- `attachments[].kind`: `image` · `file`
 
 - `status`: `working` · `done` · `idle`
 - `zone`: `ceo` · `life` · `english` · `side` · `finance` · `stock`
 - `progress`: 0~100 진행률. `done: true`면 100으로 계산해요.
 - `owner` / `senderId`: `yura` · `jjangu` · `muse` · (초대한 AI의 자동 id)
 - `ts`: 밀리초 타임스탬프 (채팅 정렬 기준)
+
+### 파일 첨부 (Firebase Storage 없이 Realtime Database만 사용)
+
+첨부 파일은 Storage가 아니라 Realtime Database의 `/office/files/{fileId}`에 Data URL(Base64) 문자열로 저장하고, 채팅 메시지에는 `attachments: [{ id, name, type, size, kind }]` 목록만 넣어요. 그래서 메시지 목록은 가볍게 유지되고, 파일 데이터는 사진을 실제로 볼 때·다운로드할 때만 읽어요. 앱의 초기 로딩과 실시간 구독(SSE)도 `/office/agents` · `/office/messages` · `/office/tasks` · `/office/meta`를 경로별로 나눠서 파일 데이터를 통째로 받지 않아요.
+
+- 사진(jpg · png · webp · gif 등): 원본이 350KB 이하면 그대로, 크면 긴 변 1280px 이내로 줄여 WebP(미지원 브라우저는 JPEG)로 저장해요. 원본 상한 15MB.
+- 일반 파일(pdf · txt · hwp · hwpx · docx · xlsx · pptx · zip 등): 1개당 1.5MB까지.
+- 한 메모에 최대 4개까지. 보내기 전에 파일명·용량·이미지 미리보기를 보여주고 ✕로 취소할 수 있어요. 용량을 넘으면 이유를 안내해요. 글만, 파일만, 글+파일 모두 가능해요.
+- 이미지는 채팅에서 클릭하면 크게 보기 창(다운로드 포함), 일반 파일은 파일명·용량·다운로드 버튼으로 표시돼요.
+- 채팅 기록을 지우면 첨부 데이터(`/office/files`)도 함께 지워져요.
 
 ### 백호(Muse)가 붙는 방법
 
