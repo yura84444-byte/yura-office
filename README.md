@@ -53,13 +53,12 @@ DB URL을 따로 입력하지 않아도 `firebaseConfig.databaseURL`(`https://yu
 ```
 office
 ├── agents/{agentId}     { id, name, label, role, emoji, initial, status, task, tone, updatedAt }
-├── messages/{pushId}    { id, senderId, senderName, role, text, ts, attachments?: [{ id, name, type, size, kind }] }
-├── files/{fileId}       { id, name, type, size, kind, data, uploader, ts }   — 첨부 데이터(Data URL), 필요할 때만 읽음
+├── messages/{pushId}    { id, senderId, senderName, role, text, ts, attachments?: [{ id, name, type, size, kind, data }] }
 ├── tasks/{taskId}       { id, zone, owner, title, note, done, progress, createdAt, doneAt }
 └── meta                 { focus, updatedAt, version }
 ```
 
-- `attachments[].kind`: `image` · `file`
+- `attachments[].kind`: `image` · `file` · `attachments[].data`: Data URL(Base64) 문자열
 
 - `status`: `working` · `done` · `idle`
 - `zone`: `ceo` · `life` · `english` · `side` · `finance` · `stock`
@@ -69,13 +68,13 @@ office
 
 ### 파일 첨부 (Firebase Storage 없이 Realtime Database만 사용)
 
-첨부 파일은 Storage가 아니라 Realtime Database의 `/office/files/{fileId}`에 Data URL(Base64) 문자열로 저장하고, 채팅 메시지에는 `attachments: [{ id, name, type, size, kind }]` 목록만 넣어요. 그래서 메시지 목록은 가볍게 유지되고, 파일 데이터는 사진을 실제로 볼 때·다운로드할 때만 읽어요. 앱의 초기 로딩과 실시간 구독(SSE)도 `/office/agents` · `/office/messages` · `/office/tasks` · `/office/meta`를 경로별로 나눠서 파일 데이터를 통째로 받지 않아요.
+첨부 파일은 Storage가 아니라 Realtime Database에 저장해요. 보안 규칙이 새 메시지 생성(`/office/messages/{pushId}`)만 허용하고 별도 파일 경로는 막혀 있어서, 채팅 메시지의 `attachments: [{ id, name, type, size, kind, data }]` 안에 Data URL(Base64) 문자열을 함께 넣어 `POST /office/messages.json` 한 번으로 저장합니다. 앱의 초기 로딩과 실시간 구독(SSE)은 `/office/agents` · `/office/messages` · `/office/tasks` · `/office/meta`를 경로별로 나눠서 받아요.
 
 - 사진(jpg · png · webp · gif 등): 원본이 350KB 이하면 그대로, 크면 긴 변 1280px 이내로 줄여 WebP(미지원 브라우저는 JPEG)로 저장해요. 원본 상한 15MB.
 - 일반 파일(pdf · txt · hwp · hwpx · docx · xlsx · pptx · zip 등): 1개당 1.5MB까지.
 - 한 메모에 최대 4개까지. 보내기 전에 파일명·용량·이미지 미리보기를 보여주고 ✕로 취소할 수 있어요. 용량을 넘으면 이유를 안내해요. 글만, 파일만, 글+파일 모두 가능해요.
 - 이미지는 채팅에서 클릭하면 크게 보기 창(다운로드 포함), 일반 파일은 파일명·용량·다운로드 버튼으로 표시돼요.
-- 채팅 기록을 지우면 첨부 데이터(`/office/files`)도 함께 지워져요.
+- 채팅 기록을 지우면 첨부 데이터도 메시지와 함께 지워져요.
 
 ### 백호(Muse)가 붙는 방법
 

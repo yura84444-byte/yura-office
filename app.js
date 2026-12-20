@@ -263,7 +263,8 @@
   var activeTab = 'chat';
   var lastMsgCount = 0;
 
-  /* 파일 첨부: 파일 데이터는 /office/files/{id} 에 두고, 메시지에는 목록만 넣는다 */
+  /* 파일 첨부: 첨부 데이터(Data URL)는 메시지의 attachments[].data 에 함께 저장한다
+     (RTDB 보안 규칙이 /office/messages 새 메시지 생성만 허용해서 별도 파일 경로에는 쓸 수 없음) */
   var MAX_ATTACH = 4;
   var MAX_FILE_BYTES = 1.5 * 1024 * 1024;              /* 일반 파일 1개당 1.5MB */
   var MAX_DATA_CHARS = Math.round(2.1 * 1024 * 1024);  /* Data URL 길이 상한(원본 약 1.5MB) */
@@ -677,7 +678,7 @@
   }
 
   function loadRemote() {
-    /* /office/files(첨부 데이터)는 용량이 커서 통째로 받지 않고, 메타 데이터만 나눠서 읽는다 */
+    /* 첨부 데이터가 포함된 /office/messages는 커질 수 있어서 메타 데이터를 경로별로 나눠 읽는다 */
     return getAuthToken().then(function (token) {
       return Promise.all(OFFICE_DATA_PATHS.map(function (p) {
         return fetchJson(withAuth(officeSubUrl(p), token), { cache: 'no-store' }, 10000).then(function (res) {
@@ -701,7 +702,7 @@
 
   function pushSnapshot() {
     if (!dbUrl) return Promise.resolve(false);
-    /* PATCH라서 /office/files(첨부 데이터)를 지우지 않는다 */
+    /* PATCH라서 /office/files 같은 다른 경로는 건드리지 않는다 */
     var payload = {
       agents: office.agents || {},
       messages: office.messages || {},
@@ -813,7 +814,7 @@
     setConn('connecting');
     getAuthToken().then(function (token) {
       if (!dbUrl) return;
-      /* /office/files(첨부 데이터)는 구독하지 않고, 작은 메타 데이터만 경로별로 구독한다 */
+      /* 메타 데이터를 경로별로 구독한다 (agents/tasks/meta의 변경이 messages를 다시 보내지 않게) */
       OFFICE_DATA_PATHS.forEach(function (p) {
         var s;
         try {
@@ -1137,12 +1138,14 @@
     if (!raw) return [];
     var arr = Array.isArray(raw) ? raw : Object.keys(raw).map(function (k) { return raw[k]; });
     return arr.filter(function (a) { return a && typeof a === 'object' && a.id; }).map(function (a) {
+      var data = (typeof a.data === 'string' && a.data.indexOf('data:') === 0) ? a.data : '';
       return {
         id: String(a.id),
         name: a.name || '파일',
         type: a.type || '',
         size: Number(a.size) || 0,
-        kind: a.kind === 'image' ? 'image' : 'file'
+        kind: a.kind === 'image' ? 'image' : 'file',
+        data: data
       };
     });
   }
@@ -1406,36 +1409,9 @@
     });
   }
 
-  function uploadFile(att) {
-    if (!dbUrl) return Promise.resolve(true);
-    var entry = {
-      id: att.id,
-      name: att.name,
-      type: att.type || '',
-      size: att.size || 0,
-      kind: att.kind === 'image' ? 'image' : 'file',
-      data: att.dataUrl,
-      uploader: sender,
-      ts: Date.now()
-    };
-    return getAuthToken().then(function (token) {
-      return fetchJson(withAuth(fileUrl(att.id), token), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
-      }, 25000);
-    }).then(function (res) {
-      if (!res.ok) throw new Error(firebaseHint(res.status));
-      if (conn !== 'live') setConn('live');
-      return true;
-    }).catch(function (err) {
-      setConn('error', (err && err.message) || '연결 오류');
-      throw err;
-    });
-  }
-
   function downloadAttachment(a) {
-    fetchFile(a.id).then(function (dataUrl) {
+    var ready = a.data || fileCache[a.id];
+    var go = function (dataUrl) {
       if (!dataUrl) { toast('파일을 불러오지 못했어요. 로그인 상태를 확인해 주세요'); return; }
       try {
         var blob = dataUrlToBlob(dataUrl, a.type);
@@ -1451,7 +1427,9 @@
       } catch (e) {
         toast('다운로드하지 못했어요');
       }
-    });
+    };
+    if (ready) { go(ready); return; }
+    fetchFile(a.id).then(go);
   }
 
   function openViewer(a) {
@@ -1466,8 +1444,9 @@
     if (img) {
       img.alt = a.name || '첨부 이미지';
       img.removeAttribute('src');
-      if (fileCache[a.id]) {
-        img.src = fileCache[a.id];
+      var inner = a.data || fileCache[a.id];
+      if (inner) {
+        img.src = inner;
       } else {
         fetchFile(a.id).then(function (d) {
           if (d && viewerAttachment && viewerAttachment.id === a.id) img.src = d;
@@ -1505,8 +1484,11 @@
       img.src = dataUrl;
       btn.classList.remove('is-loading', 'is-error');
     };
-    if (fileCache[a.id]) apply(fileCache[a.id]);
-    else if (fileErrors[a.id] && Date.now() - fileErrors[a.id] < 15000) {
+    if (a.data || fileCache[a.id]) {
+      var ready = a.data || fileCache[a.id];
+      fileCache[a.id] = ready;
+      apply(ready);
+    } else if (fileErrors[a.id] && Date.now() - fileErrors[a.id] < 15000) {
       btn.classList.remove('is-loading');
       btn.classList.add('is-error');
     } else {
@@ -1675,7 +1657,14 @@
     var a = agentById(sender);
     var now = Date.now();
     var metas = atts.map(function (att) {
-      return { id: att.id, name: att.name, type: att.type || '', size: att.size || 0, kind: att.kind === 'image' ? 'image' : 'file' };
+      return {
+        id: att.id,
+        name: att.name,
+        type: att.type || '',
+        size: att.size || 0,
+        kind: att.kind === 'image' ? 'image' : 'file',
+        data: att.dataUrl
+      };
     });
     var out = {
       id: uid('m'),
@@ -1693,10 +1682,7 @@
     saveLocal();
 
     if (dbUrl) {
-      var uploads = atts.length ? Promise.all(atts.map(function (att) { return uploadFile(att); })) : Promise.resolve();
-      uploads.then(function () {
-        return postMessage(out);
-      }).catch(function () {
+      postMessage(out).catch(function () {
         toast(atts.length ? '파일을 올리지 못했어요. 로그인 상태와 연결을 확인해 주세요' : '전송은 못 했지만 이 브라우저에는 저장했어요');
       });
     }
@@ -2248,8 +2234,7 @@
       { method: 'GET', path: '/office.json', desc: '전체 상태 읽기' },
       { method: 'GET', path: '/office/agents/muse.json', desc: '백호 상태 읽기' },
       { method: 'PATCH', path: '/office/agents/muse.json', desc: '백호 상태 쓰기 (status · task)' },
-      { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id, attachments 목록 포함 가능)' },
-      { method: 'PUT', path: '/office/files/<fileId>.json', desc: '첨부 파일 데이터 저장 (Data URL) · 필요할 때만 읽기' },
+      { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id, attachments[].data 에 첨부 Data URL 포함)' },
       { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 진행률·완료 처리 ({"progress": 50, "done": false})' },
       { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
     ];
@@ -2428,7 +2413,7 @@
         renderAttachTray();
         renderAll();
         saveLocal();
-        if (dbUrl) pushPatch({ messages: null, files: null }).catch(function () {});
+        if (dbUrl) pushPatch({ messages: null }).catch(function () {});
         toast('채팅 기록을 지웠어요');
       });
     }
