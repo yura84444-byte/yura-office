@@ -38,31 +38,8 @@
     'linear-gradient(140deg,#bfe0ff,#8ec2f8)',
     'linear-gradient(140deg,#d3dcff,#a3b4ff)',
     'linear-gradient(140deg,#cfeaff,#9cb8f0)',
-    'linear-gradient(140deg,#dbe7ff,#a8c6ff)',
-    'linear-gradient(140deg,#ffe6d2,#ffc2a1)'   /* 클로드(Claude) · 따뜻한 살구빛 🧡 */
+    'linear-gradient(140deg,#dbe7ff,#a8c6ff)'
   ];
-
-  /* 기본 비서 순서: 짱구 → 백호 → 클로드 → 새로 초대한 AI */
-  var AGENT_ORDER = ['jjangu', 'muse', 'claude'];
-
-  /* 클로드(Claude) 기본 정의 — Firebase /office/agents/claude 가 없어도 화면에 보이고,
-     DB 값이 있으면 그 값이 우선하도록 병합한다 */
-  function defaultClaudeAgent() {
-    return {
-      id: 'claude', name: '클로드', label: '클로드 (Claude)', role: '비서 · Claude',
-      emoji: '🧡', initial: 'C', status: 'idle', tone: 4,
-      task: '대표님이 부르실 때 오피스 합류 대기'
-    };
-  }
-
-  /* 어떤 경로로 agents가 갱신돼도(로딩·PATCH·SSE) 클로드는 기본 비서로 남는다.
-     DB에 /office/agents/claude 값이 있으면 그 값이 기본값 위에 병합된다. */
-  function withDefaultAgents(agents) {
-    var out = (agents && typeof agents === 'object') ? agents : {};
-    var remote = (out.claude && typeof out.claude === 'object') ? out.claude : {};
-    out.claude = Object.assign({}, defaultClaudeAgent(), remote, { id: 'claude' });
-    return out;
-  }
 
   var YURA = {
     id: 'yura',
@@ -157,12 +134,7 @@
         emoji: '🎧', initial: '백', status: 'idle', tone: 1,
         task: '오늘 밤 해리·해나 영어 주제 2일차 준비 마치고 대기 중',
         updatedAt: t
-      },
-      claude: (function () {
-        var c = defaultClaudeAgent();
-        c.updatedAt = t;
-        return c;
-      })()
+      }
     };
 
     var messages = {
@@ -315,8 +287,6 @@
     var s = blankState();
     if (!raw || typeof raw !== 'object') return s;
     if (raw.agents && typeof raw.agents === 'object') s.agents = raw.agents;
-    /* 클로드는 기본 비서: DB에 없어도 기본 정의로 표시하고, 값이 있으면 기본값 위에 병합 */
-    s.agents = withDefaultAgents(s.agents);
     if (raw.messages && typeof raw.messages === 'object') s.messages = raw.messages;
     if (raw.tasks && typeof raw.tasks === 'object') s.tasks = raw.tasks;
     if (raw.meta && typeof raw.meta === 'object') s.meta = raw.meta;
@@ -341,15 +311,7 @@
   function agentList() {
     return Object.keys(office.agents)
       .map(function (k) { return office.agents[k]; })
-      .filter(function (a) { return a && a.id; })
-      .map(function (a, i) { return { a: a, i: i }; })
-      .sort(function (x, y) {
-        var ix = AGENT_ORDER.indexOf(x.a.id), iy = AGENT_ORDER.indexOf(y.a.id);
-        if (ix === -1) ix = AGENT_ORDER.length;
-        if (iy === -1) iy = AGENT_ORDER.length;
-        return ix !== iy ? ix - iy : x.i - y.i;
-      })
-      .map(function (w) { return w.a; });
+      .filter(function (a) { return a && a.id; });
   }
 
   function agentById(id) {
@@ -363,26 +325,21 @@
     return TONES[idx];
   }
 
-  /* 오피스에서 뮤즈가 '백호'로 이름을 바꿔 화면 표시도 백호로 맞춘다 (DB id는 muse 유지)
-     클로드(Claude)도 기본 비서라 표시 이름을 고정한다 (DB id는 claude) */
+  /* 오피스에서 뮤즈가 '백호'로 이름을 바꿔 화면 표시도 백호로 맞춘다 (DB id는 muse 유지) */
   function agentDisplayName(a) {
     if (!a) return '';
-    if (a.id === 'muse') return '백호';
-    if (a.id === 'claude') return '클로드';
-    return a.name || '';
+    return a.id === 'muse' ? '백호' : (a.name || '');
   }
 
   function agentDisplayLabel(a) {
     if (!a) return '';
     if (a.id === 'muse') return '백호 (Muse)';
-    if (a.id === 'claude') return '클로드 (Claude)';
     return a.label || a.name || '';
   }
 
   function msgSenderName(m) {
     if (!m) return '';
     if (m.senderId === 'muse') return '백호 (Muse)';
-    if (m.senderId === 'claude') return '클로드 (Claude)';
     return m.senderName || '';
   }
 
@@ -825,7 +782,6 @@
     }
     if (path === '/meta' || path === '/agents' || path === '/tasks' || path === '/messages') {
       office[path.slice(1)] = data && typeof data === 'object' ? data : {};
-      if (path === '/agents') office.agents = withDefaultAgents(office.agents);
       return;
     }
     setAtPath(path, data);
@@ -908,7 +864,6 @@
 
   var remoteRenderTimer = null;
   function onRemoteChange() {
-    office.agents = withDefaultAgents(office.agents);
     saveLocal();
     if (remoteRenderTimer) clearTimeout(remoteRenderTimer);
     remoteRenderTimer = setTimeout(function () {
@@ -2137,14 +2092,14 @@
     var wrap = $('#invited-list');
     if (!wrap) return;
     wrap.innerHTML = '';
-    var extra = agentList().filter(function (a) { return a.id !== 'jjangu' && a.id !== 'muse' && a.id !== 'claude'; });
+    var extra = agentList().filter(function (a) { return a.id !== 'jjangu' && a.id !== 'muse'; });
     if (!extra.length) {
       wrap.appendChild(el('p', 'invited-empty', '아직 더 초대한 AI가 없어요.'));
       return;
     }
     extra.forEach(function (a) {
       var row = el('div', 'invited-row');
-      var av = el('div', 'avatar', a.id === 'muse' ? '백' : (a.id === 'claude' ? 'C' : (a.initial || a.name.charAt(0))));
+      var av = el('div', 'avatar', a.initial || a.name.charAt(0));
       av.style.background = toneOf(a);
       row.appendChild(av);
       var g = el('div', 'grow');
@@ -2279,7 +2234,6 @@
       { method: 'GET', path: '/office.json', desc: '전체 상태 읽기' },
       { method: 'GET', path: '/office/agents/muse.json', desc: '백호 상태 읽기' },
       { method: 'PATCH', path: '/office/agents/muse.json', desc: '백호 상태 쓰기 (status · task)' },
-      { method: 'PATCH', path: '/office/agents/claude.json', desc: '클로드 상태 쓰기 (status · task)' },
       { method: 'POST', path: '/office/messages.json', desc: '채팅 메모 추가 (push id, attachments[].data 에 첨부 Data URL 포함)' },
       { method: 'PATCH', path: '/office/tasks/<taskId>.json', desc: '일 진행률·완료 처리 ({"progress": 50, "done": false})' },
       { method: 'GET', path: '/office.json  (Accept: text/event-stream)', desc: '실시간 구독 (SSE)' }
