@@ -672,20 +672,31 @@ img { max-width: 100%; }
   box-shadow: 0 8px 16px -10px rgba(115, 97, 230, .8);
 }
 .quick-chip { font-size: 11px; color: #7b6a5a; border-style: dashed; }
-.compose-row { display: flex; gap: 8px; align-items: center; }
-.compose-row input {
-  flex: 1;
+.compose-row { display: flex; flex-direction: column; gap: 8px; }
+.compose-row textarea {
+  display: block;
+  width: 100%;
   min-width: 0;
+  min-height: 100px;
+  max-height: 240px;
   padding: 12px 15px;
-  border-radius: 15px;
+  border-radius: 16px;
   border: 1.5px solid #ecdcc6;
   background: #fffdf8;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: none;
+  overflow-y: auto;
   outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
-.compose-row input::placeholder { color: #bfb0a0; }
-.compose-row input:focus { border-color: #b3a6f8; box-shadow: 0 0 0 3px rgba(139, 124, 246, .16); }
+.compose-row textarea::placeholder { color: #bfb0a0; }
+.compose-row textarea:focus { border-color: #b3a6f8; box-shadow: 0 0 0 3px rgba(139, 124, 246, .16); }
+.compose-actions { display: flex; align-items: center; gap: 8px; }
+.compose-send-group { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.compose-keys { font-size: 10.5px; font-weight: 600; color: var(--ink-faint); white-space: nowrap; }
 .send-btn {
   flex: 0 0 auto;
   padding: 12px 20px;
@@ -1290,8 +1301,9 @@ img { max-width: 100%; }
   .person-card, .task-block, .focus-card, .ceo-hero, .progress-overall { padding: 13px; border-radius: 17px; }
   .info-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .info-grid.two { grid-template-columns: 1fr; }
-  .compose-row input { padding: 11px 12px; font-size: 12.5px; }
-  .send-btn { padding: 11px 15px; font-size: 12.5px; }
+  .compose-row textarea { padding: 12px 13px; font-size: 14px; min-height: 100px; max-height: 240px; }
+  .compose-keys { display: none; }
+  .send-btn { padding: 11px 18px; font-size: 12.5px; }
   .attach-btn { padding: 11px 13px; }
   .viewer-backdrop { padding: 12px; }
   .viewer-stage img { max-height: 60vh; }

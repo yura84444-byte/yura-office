@@ -1622,10 +1622,29 @@
       b.type = 'button';
       b.addEventListener('click', function () {
         var input = $('#message-input');
-        if (input) { input.value = q; input.focus(); }
+        if (input) { input.value = q; input.focus(); autoGrowMessageInput(); }
       });
       wrap.appendChild(b);
     });
+  }
+
+  function autoGrowMessageInput() {
+    var input = $('#message-input');
+    if (!input) return;
+    var max = parseFloat(window.getComputedStyle(input).maxHeight) || 240;
+    var border = 0;
+    input.style.height = 'auto';
+    border = Math.max(0, input.offsetHeight - input.clientHeight);
+    var full = input.scrollHeight + border;
+    input.style.height = Math.min(full, max) + 'px';
+    input.style.overflowY = full > max ? 'auto' : 'hidden';
+  }
+
+  function resetMessageInputHeight() {
+    var input = $('#message-input');
+    if (!input) return;
+    input.style.height = '';
+    input.style.overflowY = '';
   }
 
   function submitComposer() {
@@ -1647,7 +1666,7 @@
     pendingFiles = [];
     renderAttachTray();
     sendMessage(text, atts);
-    if (input) { input.value = ''; input.focus(); }
+    if (input) { input.value = ''; resetMessageInputHeight(); input.focus(); }
   }
 
   function sendMessage(text, attachments) {
@@ -2382,6 +2401,16 @@
     }
     var msgInput = $('#message-input');
     if (msgInput) {
+      msgInput.addEventListener('input', autoGrowMessageInput);
+      // 데스크톱: Enter 전송 / Shift+Enter 줄바꿈 · 모바일(터치·좁은 화면): Enter는 줄바꿈, 버튼으로 전송
+      msgInput.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' || ev.shiftKey) return;
+        if (ev.isComposing || ev.keyCode === 229) return; // 한글 조합 중 Enter는 조합 확정
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (coarse || window.innerWidth <= 600) return;
+        ev.preventDefault();
+        submitComposer();
+      });
       msgInput.addEventListener('paste', function (ev) {
         var cd = ev.clipboardData;
         if (!cd || !cd.files || !cd.files.length) return;
@@ -2574,6 +2603,7 @@
     renderQuickChips();
     updateGuide();
     bindEvents();
+    autoGrowMessageInput();
     setTab('chat');
 
     if (dbUrl) {
